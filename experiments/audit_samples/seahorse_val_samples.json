@@ -1,0 +1,58 @@
+{
+  "summary": {
+    "local": true,
+    "val_binary_rows": 8209,
+    "langs": {
+      "en": 1448,
+      "es": 1435,
+      "vi": 1389,
+      "de": 1371,
+      "ru": 1337,
+      "tr": 1229
+    },
+    "labels": {
+      "Supported": 4389,
+      "Not Supported": 3820
+    }
+  },
+  "samples": [
+    {
+      "id": "seahorse_en_wiki_lingua_english_en-val-7004_t5_xxl_0",
+      "dataset": "seahorse",
+      "group_id": "en::wiki_lingua_english_en-val-7004",
+      "lang": "en",
+      "query": "",
+      "context": [
+        "Although the talent of your contestants is the real selling point in this genre of game show, you also want to vary the challenges enough to both keep them on their heels and keep your audience engaged. Before you even begin filming your pilot episode, plan out the challenges you want your contestants to complete for the entire season of your show. Many performance competition game shows focus on skills that have a revered tradition with well-loved classics. If your game show falls into this category, the people who watch your show might respond well to watching modern-day contestants pay homa..."
+      ],
+      "claim": "Plan out your challenges in advance. Have contestants revisit the classics. Have contestants create new work based on a classic. Have contestants showcase their technical skills. Have contestants work against the clock. Have contestants showcase their personalities. Have contestants innovate. Have contestants work under a wide variety of constraints.",
+      "label": 1,
+      "label_str": "Supported",
+      "meta": {
+        "model": "t5_xxl",
+        "gem_id": "wiki_lingua_english_en-val-7004",
+        "comprehensible": 1.0,
+        "main_ideas": 1.0
+      }
+    },
+    {
+      "id": "seahorse_en_wiki_lingua_english_en-val-7027_reference_1",
+      "dataset": "seahorse",
+      "group_id": "en::wiki_lingua_english_en-val-7027",
+      "lang": "en",
+      "query": "",
+      "context": [
+        "If someone else leads the trick and you have one or more cards that are the same suit as the lead card, you have to follow suit. If you can, play a card lower than the lead card so that you won't take the trick. This is especially important if other players have yet to play their cards, as you have no way of knowing whether they'll play hearts or the Queen of Spades, leaving you to pick up the points If you don't have cards of the same suit as the lead card, you usually want to either play a point card so that whoever wins the trick will gain points or get rid of a high-value off-suit card so ..."
+      ],
+      "claim": "If you don't lead a trick, follow suit with a card lower than the lead card. Try to \"short-suit\" yourself. Only try to shoot the moon when you have a reasonable chance of doing so.",
+      "label": 1,
+      "label_str": "Supported",
+      "meta": {
+        "model": "reference",
+        "gem_id": "wiki_lingua_english_en-val-7027",
+        "comprehensible": 1.0,
+        "main_ideas": 1.0
+      }
+    }
+  ]
+}

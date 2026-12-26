@@ -1,0 +1,332 @@
+{
+  "scan_date": "2026-12-26",
+  "protocol": "3-Funnel Broad Discovery (2024-2026 + foundational benchmarks) -> Hard Feasibility Filter -> 6-Criterion Rubric",
+  "rubric_weights": {
+    "venue_prestige_15": 0.15,
+    "multilinguality_20": 0.20,
+    "data_cleanliness_speed_25": 0.25,
+    "baseline_code_repro_15": 0.15,
+    "headroom_failure_clarity_15": 0.15,
+    "resource_fit_10": 0.10
+  },
+  "candidates": [
+    {
+      "id": "C01",
+      "name": "MEMERAG",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2025,
+      "venue": "ACL 2025 Main (CORE A*)",
+      "languages": ["en", "de", "es", "fr", "hi"],
+      "url": "https://github.com/amazon-science/MEMERAG",
+      "access": "GitHub raw JSONL (open, no auth)",
+      "feasibility": "PASS",
+      "notes": "2,322 RAG QA sentences across 5 languages; official BAcc metric + official zero_shot/cot/ag/ag_cot prompts in repo. 34 'Challenging to determine' rows filtered for binary BAcc."
+    },
+    {
+      "id": "C02",
+      "name": "SEAHORSE",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2023,
+      "venue": "EMNLP 2023 Main (CORE A*)",
+      "languages": ["en", "de", "es", "ru", "tr", "vi"],
+      "url": "https://huggingface.co/datasets/hgissbkh/seahorse",
+      "access": "HF Parquet CC-BY-4.0 (open, gated=False)",
+      "feasibility": "PASS",
+      "notes": "8,238 validation / 16,866 frozen test rows (96K total across splits) with human attribution labels (0/1). Includes Vietnamese (vi) and Cyrillic (ru). Used in STEMF/TrueTeacher meta-evaluation."
+    },
+    {
+      "id": "C03",
+      "name": "STEMF",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2026,
+      "venue": "Findings EACL 2026 (CORE A)",
+      "languages": ["en", "fr", "de", "es", "hi", "ar", "it"],
+      "url": "https://github.com/amazon-science/multilingual-faithfulness",
+      "access": "Code repo CC-BY-4.0 (evaluates on MEMERAG + mFACE + FRANK)",
+      "feasibility": "KEY_PAPER_METHOD",
+      "notes": "Proves Translate-to-EN hurts BAcc by 1.5-5.4% in 8/9 DE/ES/FR settings. Training requires LoRA on 7B-9B GPUs (not feasible on CPU-only Cloud VM)."
+    },
+    {
+      "id": "C04",
+      "name": "mFACE",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2022,
+      "venue": "ACL 2022 / EMNLP 2023 ref",
+      "languages": ["45 languages"],
+      "url": "https://aclanthology.org/2023.emnlp-main.127/",
+      "access": "Not mirrored cleanly on HF Hub (checked google/mface, gem/mface -> 404)",
+      "feasibility": "FILTER_OUT_ACCESS",
+      "notes": "No direct HF dataset mirror found during automated probe; SEAHORSE covers 6 languages cleanly via Parquet."
+    },
+    {
+      "id": "C05",
+      "name": "MiniCheck / LLM-AggreFact",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2024,
+      "venue": "EMNLP 2024 Main (CORE A*)",
+      "languages": ["en"],
+      "url": "https://huggingface.co/datasets/lytang/LLM-AggreFact",
+      "access": "HF gated=auto",
+      "feasibility": "KEY_PAPER_EN_ONLY",
+      "notes": "English-only; gated=auto requires click-through agreement. Core method paper for claim-level grounded checking."
+    },
+    {
+      "id": "C06",
+      "name": "FaithBench",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2025,
+      "venue": "NAACL 2025 Short (CORE A*)",
+      "languages": ["en"],
+      "url": "https://github.com/vectara/FaithBench",
+      "access": "GitHub JSON batches (open)",
+      "feasibility": "PASS_EN_ONLY",
+      "notes": "Challenging gray-zone summarization hallucinations (Benign/Questionable/Unwanted), but English-only."
+    },
+    {
+      "id": "C07",
+      "name": "FaithJudge",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2025,
+      "venue": "EMNLP 2025 Industry (CORE A*)",
+      "languages": ["en"],
+      "url": "https://github.com/vectara/FaithJudge",
+      "access": "GitHub repo (open)",
+      "feasibility": "KEY_PAPER_METHOD",
+      "notes": "Few-shot human-example LLM-as-a-judge framework for RAG faithfulness."
+    },
+    {
+      "id": "C08",
+      "name": "RAGTruth",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2024,
+      "venue": "ACL 2024 Main (CORE A*)",
+      "languages": ["en"],
+      "url": "https://github.com/ParticleMedia/RAGTruth",
+      "access": "GitHub MIT (open)",
+      "feasibility": "PASS_EN_ONLY",
+      "notes": "~18K RAG responses with span labels, English-only."
+    },
+    {
+      "id": "C09",
+      "name": "Mu-SHROOM",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2025,
+      "venue": "SemEval-2025 Shared Task",
+      "languages": ["14 languages (no vi)"],
+      "url": "https://huggingface.co/datasets/Helsinki-NLP/mu-shroom",
+      "access": "HF open (gated=False)",
+      "feasibility": "FILTER_OUT_TASK",
+      "notes": "Character-span overgeneration without fixed grounding documents (factuality/intrinsic hallucination, not grounded faithfulness)."
+    },
+    {
+      "id": "C10",
+      "name": "HalluVerse-M3",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2026,
+      "venue": "arXiv:2602.06920 (Preprint)",
+      "languages": ["en", "ar", "hi", "tr"],
+      "url": "https://huggingface.co/datasets/sabdalja/HalluVerse-M3",
+      "access": "HF open (datasets-server rows API HTTP 501)",
+      "feasibility": "FILTER_OUT_VENUE_API",
+      "notes": "Preprint only (not Q1/A*); HF datasets-server preview returned HTTP 501 during probe."
+    },
+    {
+      "id": "C11",
+      "name": "HalluMix",
+      "funnel": "F1_Multilingual_Faithfulness",
+      "year": 2025,
+      "venue": "Vendor Preprint (Apache-2.0)",
+      "languages": ["en"],
+      "url": "https://huggingface.co/datasets/quotientai/HalluMix",
+      "access": "HF open (6,500 rows)",
+      "feasibility": "FILTER_OUT_VENUE",
+      "notes": "Vendor preprint reusing static EN tasks; below MEMERAG/SEAHORSE in peer-review maturity."
+    },
+    {
+      "id": "C12",
+      "name": "BordIRLines",
+      "funnel": "F2_Crosslingual_RAG",
+      "year": 2025,
+      "venue": "Findings ACL 2025 (CORE A*)",
+      "languages": ["49 languages incl. vi"],
+      "url": "https://github.com/manestay/bordIRlines",
+      "access": "GitHub/HF MIT (datasets-server splits error)",
+      "feasibility": "PASS_WITH_CAVEATS",
+      "notes": "Strong cultural/viewpoint RAG benchmark, but task/metrics (KB CS, nr/cr) mismatch standard QA/faithfulness datasets and vi subset is tiny (3 entities)."
+    },
+    {
+      "id": "C13",
+      "name": "XRAG",
+      "funnel": "F2_Crosslingual_RAG",
+      "year": 2025,
+      "venue": "Findings EMNLP 2025 (CORE A*)",
+      "languages": ["en", "ar", "zh", "de", "es"],
+      "url": "https://huggingface.co/datasets/AmazonScience/XRAG",
+      "access": "HF open (validation=10 rows via preview; size API empty)",
+      "feasibility": "PASS_WITH_CAVEATS",
+      "notes": "Good cross-lingual RAG benchmark, but lacks vi and uses different schema/metric from BordIRLines."
+    },
+    {
+      "id": "C14",
+      "name": "MIRACL / NoMIRACL",
+      "funnel": "F2_Crosslingual_RAG",
+      "year": 2024,
+      "venue": "TACL 2023 (Q1) / Findings EMNLP 2024 (CORE A*)",
+      "languages": ["18 languages (no vi)"],
+      "url": "https://github.com/project-miracl/nomiracl",
+      "access": "HF Apache-2.0 (datasets-server splits error)",
+      "feasibility": "FILTER_OUT_INDEX_NO_VI",
+      "notes": "Large retrieval corpus/relevance task; lacks vi; HF viewer preview failed."
+    },
+    {
+      "id": "C15",
+      "name": "LAURA",
+      "funnel": "F2_Crosslingual_RAG",
+      "year": 2026,
+      "venue": "ACL 2026 Main (CORE A*)",
+      "languages": ["13 MKQA languages"],
+      "url": "https://aclanthology.org/2026.acl-long.338/",
+      "access": "No official public code URL in paper PDF",
+      "feasibility": "FILTER_OUT_NO_CODE",
+      "notes": "Requires 4-LLM utility scoring over 17K train queries to fine-tune reranker."
+    },
+    {
+      "id": "C16",
+      "name": "CrossRAG",
+      "funnel": "F2_Crosslingual_RAG",
+      "year": 2026,
+      "venue": "Findings EACL 2026 (CORE A)",
+      "languages": ["MKQA/MLQA/XOR-TyDi"],
+      "url": "https://aclanthology.org/2026.findings-eacl.35/",
+      "access": "No official public code URL in paper PDF",
+      "feasibility": "FILTER_OUT_NO_CODE",
+      "notes": "Strong evidence-translation paradigm, but no official repo and requires full retrieval corpus indexing."
+    },
+    {
+      "id": "C17",
+      "name": "FaithEval",
+      "funnel": "F3_Knowledge_Conflict",
+      "year": 2025,
+      "venue": "ICLR 2025 (CORE A*)",
+      "languages": ["en"],
+      "url": "https://huggingface.co/datasets/Salesforce/FaithEval-inconsistent-v1.0",
+      "access": "HF Apache-2.0 (open, 1500/1000/2492 rows)",
+      "feasibility": "PASS_BACKUP_EN",
+      "notes": "Clean parquet conflict QA benchmark (inconsistent/counterfactual/unanswerable), but English-only."
+    },
+    {
+      "id": "C18",
+      "name": "RAMDocs",
+      "funnel": "F3_Knowledge_Conflict",
+      "year": 2025,
+      "venue": "COLM 2025",
+      "languages": ["en"],
+      "url": "https://huggingface.co/datasets/HanNight/RAMDocs",
+      "access": "HF/GitHub MIT (open, 500 rows)",
+      "feasibility": "PASS_BACKUP_EN",
+      "notes": "Multi-doc conflict + noise benchmark; MADAM-RAG baseline costs ~19-20 LLM calls/query."
+    },
+    {
+      "id": "C19",
+      "name": "WikiContradict",
+      "funnel": "F3_Knowledge_Conflict",
+      "year": 2024,
+      "venue": "NeurIPS 2024 D&B (CORE A*)",
+      "languages": ["en"],
+      "url": "https://huggingface.co/datasets/ibm-research/Wikipedia_contradict_benchmark",
+      "access": "HF MIT (open, 506 rows)",
+      "feasibility": "PASS_BACKUP_EN",
+      "notes": "Real Wikipedia contradictions (explicit/implicit), small English-only set; strong conflict benchmark."
+    },
+    {
+      "id": "C20",
+      "name": "FaithfulRAG",
+      "funnel": "F3_Knowledge_Conflict",
+      "year": 2025,
+      "venue": "ACL 2025 Main (CORE A*)",
+      "languages": ["en"],
+      "url": "https://github.com/DeepLearnXMU/Faithful-RAG",
+      "access": "GitHub (open)",
+      "feasibility": "KEY_PAPER_BACKUP",
+      "notes": "Training-free Self-Think baseline for EN conflict QA; good backup if pivoting to Cluster 2."
+    }
+  ],
+  "top_clusters": [
+    {
+      "rank": 1,
+      "name": "Multilingual Grounded Faithfulness Evaluation (MEMERAG + SEAHORSE)",
+      "datasets": ["MEMERAG (5 langs: en,de,es,fr,hi)", "SEAHORSE (6 langs: en,de,es,ru,tr,vi)"],
+      "shared_task": "Binary grounded faithfulness verification (Supported=1 vs Not Supported=0)",
+      "shared_metric": "Balanced Accuracy (BAcc)",
+      "scores": {
+        "venue_prestige_15": 9.5,
+        "multilinguality_20": 9.5,
+        "data_cleanliness_speed_25": 9.5,
+        "baseline_code_repro_15": 9.5,
+        "headroom_failure_clarity_15": 9.0,
+        "resource_fit_10": 9.5
+      },
+      "weighted_total": 9.43,
+      "status": "WINNER_LOCKED"
+    },
+    {
+      "rank": 2,
+      "name": "Knowledge Conflict in RAG (FaithEval + RAMDocs/WikiContradict)",
+      "datasets": ["FaithEval-inconsistent/counterfactual (en)", "RAMDocs (en) / WikiContradict (en)"],
+      "shared_task": "Contextual QA under conflicting/misleading evidence",
+      "shared_metric": "EM / F1 / Accuracy",
+      "scores": {
+        "venue_prestige_15": 9.0,
+        "multilinguality_20": 2.0,
+        "data_cleanliness_speed_25": 9.0,
+        "baseline_code_repro_15": 8.0,
+        "headroom_failure_clarity_15": 9.0,
+        "resource_fit_10": 8.5
+      },
+      "weighted_total": 7.40,
+      "status": "HOT_BACKUP"
+    },
+    {
+      "rank": 3,
+      "name": "Hybrid RAG + Hard Summarization Faithfulness (MEMERAG + FaithBench)",
+      "datasets": ["MEMERAG (5 langs)", "FaithBench (en)"],
+      "shared_task": "Binary faithfulness detection",
+      "shared_metric": "Balanced Accuracy (BAcc)",
+      "scores": {
+        "venue_prestige_15": 9.5,
+        "multilinguality_20": 6.5,
+        "data_cleanliness_speed_25": 8.5,
+        "baseline_code_repro_15": 8.5,
+        "headroom_failure_clarity_15": 9.0,
+        "resource_fit_10": 9.0
+      },
+      "weighted_total": 8.38,
+      "status": "NOT_SELECTED_LESS_MULTILINGUAL"
+    },
+    {
+      "rank": 4,
+      "name": "Cross-lingual RAG (BordIRLines + XRAG)",
+      "datasets": ["BordIRLines (49 langs, tiny vi)", "XRAG (5 langs, no vi)"],
+      "shared_task": "Cross-lingual RAG QA",
+      "shared_metric": "Mismatched (KB CS/nr/cr vs QA accuracy)",
+      "scores": {
+        "venue_prestige_15": 9.5,
+        "multilinguality_20": 9.0,
+        "data_cleanliness_speed_25": 6.5,
+        "baseline_code_repro_15": 6.5,
+        "headroom_failure_clarity_15": 8.5,
+        "resource_fit_10": 7.0
+      },
+      "weighted_total": 7.80,
+      "status": "NOT_SELECTED_METRIC_MISMATCH"
+    }
+  ],
+  "locked_key_papers": [
+    "cruzblandon2025memerag",
+    "alfano2026stemf",
+    "tang2024minicheck",
+    "clark2023seahorse",
+    "bao2025faithbench",
+    "tamber2025faithjudge"
+  ]
+}

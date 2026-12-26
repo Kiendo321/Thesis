@@ -1,0 +1,15 @@
+exp_id: EXP-003
+name: baseline_b3_ag_cot
+prompt_name: ag_cot
+model: gemini-3.1-flash-lite
+temperature: 0.0
+max_output_tokens: 1536
+max_workers: 3
+seed: 42
+datasets:
+  - memerag
+  - seahorse
+splits:
+  - dev_explore
+  - dev_confirm
+notes: Official MEMERAG ag_cot (8-rule Answer Guidelines + rationale CoT) prompt template (verbatim).

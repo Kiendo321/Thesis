@@ -1,0 +1,37 @@
+{
+  "summary": {
+    "hf_id": "mteb/VoyageMMarcoReranking",
+    "license": "cc-by-4.0",
+    "gated": false,
+    "data_rows": 53375,
+    "corpus_rows": 53375,
+    "data_cols": [
+      "query-id",
+      "corpus-id",
+      "score"
+    ],
+    "corpus_cols": [
+      "_id",
+      "text",
+      "title"
+    ],
+    "data_langs": {}
+  },
+  "samples": [
+    {
+      "query-id": "test_query0",
+      "corpus-id": "apositive_test_query0_00000",
+      "score": 1
+    },
+    {
+      "query-id": "test_query0",
+      "corpus-id": "negative_test_query0_00000",
+      "score": 0
+    },
+    {
+      "_id": "apositive_test_query0_00000",
+      "text": "ノキサフィルとは何ですか。ノキサフィル（一般名ポサコナゾール）は、免疫系が弱っている患者の真菌感染症を治療するために主に使用されるアゾール系抗真菌薬です。免疫系を弱める可能性のある治療法や状態には、化学療法やヒト免疫不全ウイルスなどがあります。ノキサフィルは、真菌の増殖を停止し、免疫系が感染を処理できるようにすることで機能します。また、口や喉の真菌感染症の治療にも使用されることがあります。",
+      "title": ""
+    }
+  ]
+}

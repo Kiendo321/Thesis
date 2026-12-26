@@ -1,0 +1,518 @@
+{
+  "preprocessing_stats": {
+    "memerag": {
+      "total_queries": 1250,
+      "total_sentences": 2322,
+      "kept": 2288,
+      "filtered_challenging": 34,
+      "filtered_empty": 0
+    },
+    "seahorse_val": {
+      "total_rows": 8238,
+      "kept": 8209,
+      "filtered_tie_or_na": 9,
+      "filtered_empty": 20
+    }
+  },
+  "pools_excluding_frozen_test": {
+    "memerag_dev_pool": {
+      "n_records": 1106,
+      "n_unique_groups": 622,
+      "languages": {
+        "de": 214,
+        "en": 190,
+        "es": 275,
+        "fr": 251,
+        "hi": 176
+      },
+      "labels": {
+        "Not Supported": 337,
+        "Supported": 769
+      },
+      "pos_rate": 0.6953,
+      "by_lang_label": {
+        "de": {
+          "Not Supported": 49,
+          "Supported": 165
+        },
+        "en": {
+          "Not Supported": 71,
+          "Supported": 119
+        },
+        "es": {
+          "Not Supported": 86,
+          "Supported": 189
+        },
+        "fr": {
+          "Not Supported": 86,
+          "Supported": 165
+        },
+        "hi": {
+          "Not Supported": 45,
+          "Supported": 131
+        }
+      },
+      "context_chars": {
+        "min": 813.0,
+        "p50": 3222.0,
+        "p90": 4600.5,
+        "p99": 6857.0,
+        "max": 9397.0,
+        "mean": 3314.3
+      },
+      "context_words": {
+        "min": 133.0,
+        "p50": 515.0,
+        "p90": 742.0,
+        "p99": 1116.9500000000019,
+        "max": 1523.0,
+        "mean": 530.8
+      },
+      "claim_chars": {
+        "min": 1.0,
+        "p50": 110.5,
+        "p90": 211.0,
+        "p99": 316.2000000000007,
+        "max": 625.0,
+        "mean": 124.9
+      },
+      "claim_words": {
+        "min": 1.0,
+        "p50": 18.0,
+        "p90": 33.0,
+        "p99": 50.0,
+        "max": 94.0,
+        "mean": 19.8
+      },
+      "num_passages": {
+        "min": 5.0,
+        "p50": 5.0,
+        "p90": 5.0,
+        "p99": 5.0,
+        "max": 5.0,
+        "mean": 5.0
+      },
+      "exact_dup_signatures": 21
+    },
+    "seahorse_val_pool": {
+      "n_records": 8209,
+      "n_unique_groups": 3626,
+      "languages": {
+        "de": 1371,
+        "en": 1448,
+        "es": 1435,
+        "ru": 1337,
+        "tr": 1229,
+        "vi": 1389
+      },
+      "labels": {
+        "Not Supported": 3820,
+        "Supported": 4389
+      },
+      "pos_rate": 0.5347,
+      "by_lang_label": {
+        "de": {
+          "Not Supported": 482,
+          "Supported": 889
+        },
+        "en": {
+          "Not Supported": 605,
+          "Supported": 843
+        },
+        "es": {
+          "Not Supported": 659,
+          "Supported": 776
+        },
+        "ru": {
+          "Not Supported": 640,
+          "Supported": 697
+        },
+        "tr": {
+          "Not Supported": 655,
+          "Supported": 574
+        },
+        "vi": {
+          "Not Supported": 779,
+          "Supported": 610
+        }
+      },
+      "context_chars": {
+        "min": 47.0,
+        "p50": 2406.0,
+        "p90": 5287.399999999998,
+        "p99": 8636.0,
+        "max": 21277.0,
+        "mean": 2860.0
+      },
+      "context_words": {
+        "min": 8.0,
+        "p50": 386.0,
+        "p90": 874.0,
+        "p99": 1403.0,
+        "max": 3474.0,
+        "mean": 463.1
+      },
+      "claim_chars": {
+        "min": 1.0,
+        "p50": 131.0,
+        "p90": 293.0,
+        "p99": 1004.6800000000003,
+        "max": 9502.0,
+        "mean": 182.7
+      },
+      "claim_words": {
+        "min": 1.0,
+        "p50": 21.0,
+        "p90": 47.0,
+        "p99": 189.0,
+        "max": 1643.0,
+        "mean": 29.1
+      },
+      "num_passages": {
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "p99": 1.0,
+        "max": 1.0,
+        "mean": 1.0
+      },
+      "exact_dup_signatures": 0,
+      "generator_models": {
+        "1shot": 1304,
+        "mt5_small": 1299,
+        "reference": 1287,
+        "mt5_small_250steps": 1283,
+        "mt5_xxl": 1279,
+        "finetuned": 1279,
+        "t5_xxl": 164,
+        "t5_base_250steps": 158,
+        "t5_base": 156
+      }
+    }
+  },
+  "dev_explore_detailed": {
+    "memerag_dev_explore": {
+      "n_records": 152,
+      "n_unique_groups": 28,
+      "languages": {
+        "de": 30,
+        "en": 30,
+        "es": 32,
+        "fr": 30,
+        "hi": 30
+      },
+      "labels": {
+        "Not Supported": 74,
+        "Supported": 78
+      },
+      "pos_rate": 0.5132,
+      "by_lang_label": {
+        "de": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "en": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "es": {
+          "Not Supported": 14,
+          "Supported": 18
+        },
+        "fr": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "hi": {
+          "Not Supported": 15,
+          "Supported": 15
+        }
+      },
+      "context_chars": {
+        "min": 1632.0,
+        "p50": 3246.0,
+        "p90": 4554.0,
+        "p99": 5749.0,
+        "max": 5749.0,
+        "mean": 3258.0
+      },
+      "context_words": {
+        "min": 316.0,
+        "p50": 535.0,
+        "p90": 702.0,
+        "p99": 1056.0,
+        "max": 1056.0,
+        "mean": 527.9
+      },
+      "claim_chars": {
+        "min": 10.0,
+        "p50": 94.0,
+        "p90": 191.0,
+        "p99": 253.96000000000004,
+        "max": 288.0,
+        "mean": 102.6
+      },
+      "claim_words": {
+        "min": 1.0,
+        "p50": 16.0,
+        "p90": 28.0,
+        "p99": 35.49000000000001,
+        "max": 44.0,
+        "mean": 16.4
+      },
+      "num_passages": {
+        "min": 5.0,
+        "p50": 5.0,
+        "p90": 5.0,
+        "p99": 5.0,
+        "max": 5.0,
+        "mean": 5.0
+      },
+      "exact_dup_signatures": 19,
+      "fine_grained_factuality": {
+        "Logical conclusion": 44,
+        "Adds new information": 29,
+        "Direct paraphrase": 23,
+        "Contradiction": 18,
+        "Wrong reasoning": 15,
+        "Other": 11,
+        "Nuance shift": 5,
+        "Other mistake": 4,
+        "Mis-referencing": 3
+      },
+      "relevance": {
+        "Adds context to the answer": 73,
+        "Directly answers the question": 57,
+        "Unrelated to the question": 22
+      }
+    },
+    "seahorse_dev_explore": {
+      "n_records": 180,
+      "n_unique_groups": 180,
+      "languages": {
+        "de": 30,
+        "en": 30,
+        "es": 30,
+        "ru": 30,
+        "tr": 30,
+        "vi": 30
+      },
+      "labels": {
+        "Not Supported": 90,
+        "Supported": 90
+      },
+      "pos_rate": 0.5,
+      "by_lang_label": {
+        "de": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "en": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "es": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "ru": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "tr": {
+          "Not Supported": 15,
+          "Supported": 15
+        },
+        "vi": {
+          "Not Supported": 15,
+          "Supported": 15
+        }
+      },
+      "context_chars": {
+        "min": 202.0,
+        "p50": 2238.0,
+        "p90": 5413.5999999999985,
+        "p99": 8344.54000000001,
+        "max": 10929.0,
+        "mean": 2660.3
+      },
+      "context_words": {
+        "min": 25.0,
+        "p50": 338.5,
+        "p90": 874.6999999999999,
+        "p99": 1388.5400000000006,
+        "max": 1941.0,
+        "mean": 430.2
+      },
+      "claim_chars": {
+        "min": 9.0,
+        "p50": 143.5,
+        "p90": 384.0,
+        "p99": 1570.8600000000013,
+        "max": 2131.0,
+        "mean": 218.3
+      },
+      "claim_words": {
+        "min": 1.0,
+        "p50": 23.0,
+        "p90": 56.099999999999994,
+        "p99": 207.68000000000006,
+        "max": 342.0,
+        "mean": 33.8
+      },
+      "num_passages": {
+        "min": 1.0,
+        "p50": 1.0,
+        "p90": 1.0,
+        "p99": 1.0,
+        "max": 1.0,
+        "mean": 1.0
+      },
+      "exact_dup_signatures": 0,
+      "generator_models": {
+        "reference": 36,
+        "finetuned": 31,
+        "1shot": 30,
+        "mt5_small": 30,
+        "mt5_xxl": 26,
+        "mt5_small_250steps": 22,
+        "t5_base_250steps": 3,
+        "t5_base": 2
+      }
+    }
+  },
+  "eval_split_counts": {
+    "memerag_dev_explore": {
+      "path": "data/eval/memerag_dev_explore.jsonl",
+      "n_records": 152,
+      "n_unique_groups": 28,
+      "labels": {
+        "0": 74,
+        "1": 78
+      },
+      "by_lang": {
+        "de": {
+          "1": 15,
+          "0": 15
+        },
+        "en": {
+          "0": 15,
+          "1": 15
+        },
+        "es": {
+          "0": 14,
+          "1": 18
+        },
+        "fr": {
+          "0": 15,
+          "1": 15
+        },
+        "hi": {
+          "1": 15,
+          "0": 15
+        }
+      }
+    },
+    "memerag_dev_confirm": {
+      "path": "data/eval/memerag_dev_confirm.jsonl",
+      "n_records": 301,
+      "n_unique_groups": 117,
+      "labels": {
+        "0": 147,
+        "1": 154
+      },
+      "by_lang": {
+        "de": {
+          "1": 32,
+          "0": 29
+        },
+        "en": {
+          "0": 30,
+          "1": 30
+        },
+        "es": {
+          "0": 29,
+          "1": 31
+        },
+        "fr": {
+          "1": 31,
+          "0": 29
+        },
+        "hi": {
+          "1": 30,
+          "0": 30
+        }
+      }
+    },
+    "seahorse_dev_explore": {
+      "path": "data/eval/seahorse_dev_explore.jsonl",
+      "n_records": 180,
+      "n_unique_groups": 180,
+      "labels": {
+        "1": 90,
+        "0": 90
+      },
+      "by_lang": {
+        "de": {
+          "1": 15,
+          "0": 15
+        },
+        "en": {
+          "0": 15,
+          "1": 15
+        },
+        "es": {
+          "1": 15,
+          "0": 15
+        },
+        "ru": {
+          "1": 15,
+          "0": 15
+        },
+        "tr": {
+          "0": 15,
+          "1": 15
+        },
+        "vi": {
+          "1": 15,
+          "0": 15
+        }
+      }
+    },
+    "seahorse_dev_confirm": {
+      "path": "data/eval/seahorse_dev_confirm.jsonl",
+      "n_records": 300,
+      "n_unique_groups": 300,
+      "labels": {
+        "1": 150,
+        "0": 150
+      },
+      "by_lang": {
+        "de": {
+          "1": 25,
+          "0": 25
+        },
+        "en": {
+          "0": 25,
+          "1": 25
+        },
+        "es": {
+          "1": 25,
+          "0": 25
+        },
+        "ru": {
+          "1": 25,
+          "0": 25
+        },
+        "tr": {
+          "0": 25,
+          "1": 25
+        },
+        "vi": {
+          "1": 25,
+          "0": 25
+        }
+      }
+    }
+  }
+}

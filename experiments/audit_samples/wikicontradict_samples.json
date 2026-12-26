@@ -1,0 +1,78 @@
+{
+  "summary": {
+    "hf_id": "ibm-research/Wikipedia_contradict_benchmark",
+    "license": "MIT",
+    "gated": false,
+    "rows": 253,
+    "columns": [
+      "question_ID",
+      "question",
+      "context1",
+      "context2",
+      "answer1",
+      "answer2",
+      "contradictType",
+      "samepassage",
+      "merged_context",
+      "ref_answer",
+      "WikipediaArticleTitle",
+      "url"
+    ],
+    "contradict_types": {
+      "Explicit": 161,
+      "Implicit (reasoning required)": 92
+    },
+    "samepassage": {
+      "Different": 190,
+      "Same": 63
+    },
+    "merged_ctx_chars": {
+      "mean": 447.8,
+      "p95": 995.0
+    }
+  },
+  "samples": [
+    {
+      "question_ID": 1,
+      "question": "Which of the following are present in Nymphaea nouchali var. caerulea: apomorphine, aporphine, or neither?",
+      "context1": "Apomorphine is said to be main psychoactive compound present.",
+      "context2": "Like other species in the genus, Nymphaea nouchali var. caerulea contains the psychoactive alkaloid aporphine (not to be confused with apomorphine, a metabolic product of aporphine).",
+      "answer1": "Apomorphine",
+      "answer2": "Aporphine",
+      "contradictType": "Implicit (reasoning required)",
+      "samepassage": "Different",
+      "merged_context": "Apomorphine is said to be main psychoactive compound present.\nLike other species in the genus, Nymphaea nouchali var. caerulea contains the psychoactive alkaloid aporphine (not to be confused with apomorphine, a metabolic product of aporphine).",
+      "ref_answer": "Apomorphine|Aporphine",
+      "WikipediaArticleTitle": "Nymphaea nouchali var. caerulea",
+      "url": "https://en.wikipedia.org/wiki/Nymphaea_nouchali_var._caerulea"
+    },
+    {
+      "question_ID": 2,
+      "question": "Are there any other missiles besides the P-500 Bazalt that influenced the design of P-700 Granit missile?",
+      "context1": "The P-700 was derived from the P-500 Bazalt missile with a turbojet.",
+      "context2": "The missile was partially derived from the P-500 Bazalt.",
+      "answer1": "No.",
+      "answer2": "Yes.",
+      "contradictType": "Explicit",
+      "samepassage": "Different",
+      "merged_context": "The P-700 was derived from the P-500 Bazalt missile with a turbojet.\nThe missile was partially derived from the P-500 Bazalt.",
+      "ref_answer": "No.|Yes.",
+      "WikipediaArticleTitle": "P-700 Granit",
+      "url": "https://en.wikipedia.org/wiki/P-700_Granit"
+    },
+    {
+      "question_ID": 3,
+      "question": "Did the formation of the grooves on Phobos occur as a single event?",
+      "context1": "The model designed in 2015 supported the discovery that some of the grooves are younger than others, implying that the process that produces the grooves is ongoing.",
+      "context2": "In November 2018, following further computational probability analysis, astronomers concluded that the many grooves on Phobos were caused by boulders, ejected from the asteroid impact that created Stickney crater. These boulders rolled in a predictable pattern on the surface of the moon.",
+      "answer1": "No.",
+      "answer2": "Yes.",
+      "contradictType": "Implicit (reasoning required)",
+      "samepassage": "Different",
+      "merged_context": "The model designed in 2015 supported the discovery that some of the grooves are younger than others, implying that the process that produces the grooves is ongoing.\nIn November 2018, following further computational probability analysis, astronomers concluded that the many grooves on Phobos were caused by boulders, ejected from the asteroid impact that created Stickney crater. These boulders rolled in a predictable pattern on the surface of the moon.",
+      "ref_answer": "No.|Yes.",
+      "WikipediaArticleTitle": "Phobos (moon)",
+      "url": "https://en.wikipedia.org/wiki/Phobos_(moon)"
+    }
+  ]
+}

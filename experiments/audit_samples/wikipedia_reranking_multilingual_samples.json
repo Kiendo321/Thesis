@@ -1,0 +1,73 @@
+{
+  "summary": {
+    "hf_id": "mteb/WikipediaRerankingMultilingual",
+    "license": "cc-by-sa-3.0",
+    "n_langs": 16,
+    "langs": [
+      "bg",
+      "bn",
+      "cs",
+      "da",
+      "de",
+      "en",
+      "fa",
+      "fi",
+      "hi",
+      "it",
+      "nl",
+      "no",
+      "pt",
+      "ro",
+      "sr",
+      "sv"
+    ],
+    "en_queries": 1500,
+    "en_corpus": 13500,
+    "en_qrels": 13500,
+    "q_cols": [
+      "_id",
+      "text"
+    ],
+    "c_cols": [
+      "_id",
+      "text",
+      "title"
+    ]
+  },
+  "samples": {
+    "query": [
+      {
+        "_id": "test_query0",
+        "text": "When did the show \"Bewitched\" start airing on WGN America?"
+      },
+      {
+        "_id": "test_query1",
+        "text": "What is the geological history of Manchuria?"
+      }
+    ],
+    "corpus": [
+      {
+        "_id": "apositive_test_query0_00000",
+        "text": "In September 2008, the show began to air on WGN America, and in October 2012, it began to air on Logo, limited to the middle seasons.",
+        "title": ""
+      },
+      {
+        "_id": "negative_test_query0_00000",
+        "text": "The second episode of drama-mystery television miniseries WandaVision, titled \"Don't Touch That Dial\", alludes to the series through an animated title sequence and the premise of Wanda Maximoff and Vision living an idyllic suburban life trying to conceal their true natures. Exteriors of the neighborhood were filmed at the now Warner Ranch Backlot with Maximoff's nosy neighbor Agnes living in the Stephens house.",
+        "title": ""
+      }
+    ],
+    "qrel": [
+      {
+        "query-id": "test_query0",
+        "corpus-id": "apositive_test_query0_00000",
+        "score": 1
+      },
+      {
+        "query-id": "test_query0",
+        "corpus-id": "negative_test_query0_00000",
+        "score": 0
+      }
+    ]
+  }
+}

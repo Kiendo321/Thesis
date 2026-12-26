@@ -1,0 +1,15 @@
+exp_id: EXP-002
+name: baseline_b2_ag
+prompt_name: ag
+model: gemini-3.1-flash-lite
+temperature: 0.0
+max_output_tokens: 256
+max_workers: 3
+seed: 42
+datasets:
+  - memerag
+  - seahorse
+splits:
+  - dev_explore
+  - dev_confirm
+notes: Official MEMERAG ag (8-rule Answer Guidelines) prompt template (verbatim).

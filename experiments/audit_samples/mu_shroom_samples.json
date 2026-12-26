@@ -1,0 +1,316 @@
+{
+  "summary": {
+    "hf_id": "Helsinki-NLP/mu-shroom",
+    "license": "cc-by-4.0",
+    "gated": false,
+    "val_rows": 499,
+    "test_rows": 1902,
+    "columns": [
+      "id",
+      "lang",
+      "model_input",
+      "model_output_text",
+      "model_id",
+      "soft_labels",
+      "hard_labels",
+      "model_output_tokens",
+      "model_output_logits",
+      "wikipedia_url",
+      "annotations"
+    ],
+    "val_langs": {
+      "AR": 50,
+      "DE": 50,
+      "EN": 50,
+      "ES": 50,
+      "FI": 50,
+      "FR": 50,
+      "HI": 50,
+      "IT": 50,
+      "ZH": 50,
+      "SV": 49
+    },
+    "test_langs": {
+      "EN": 154,
+      "ES": 152,
+      "AR": 150,
+      "DE": 150,
+      "FI": 150,
+      "FR": 150,
+      "HI": 150,
+      "IT": 150,
+      "ZH": 150,
+      "SV": 147,
+      "CA": 100,
+      "CS": 100,
+      "FA": 100,
+      "EU": 99
+    },
+    "val_output_chars": {
+      "mean": 259.0,
+      "p95": 789.9
+    },
+    "test_has_soft_labels": true,
+    "has_hard_label_ratio_pos": 0.9579
+  },
+  "samples": [
+    {
+      "id": "val-ar-1",
+      "lang": "AR",
+      "model_input": "كم عدد المقاطعات في جليقية؟",
+      "model_output_text": "جليقة، التي تعرف الآن باسم كوريا الجنوبية، تتألف من 16 مقاطعة.",
+      "model_id": "arcee-ai/Arcee-Spark",
+      "soft_labels": [
+        {
+          "start": 27,
+          "prob": 1.0,
+          "end": 41
+        },
+        {
+          "start": 52,
+          "prob": 1.0,
+          "end": 54
+        },
+        {
+          "start": 54,
+          "prob": 0.3333333333,
+          "end": 61
+        }
+      ],
+      "hard_labels": [
+        [
+          27,
+          41
+        ],
+        [
+          52,
+          54
+        ]
+      ],
+      "model_output_tokens": [
+        "Ø¬",
+        "ÙĦÙĬ",
+        "ÙĤØ©",
+        "ØĮ",
+        "ĠØ§ÙĦØªÙĬ"
+      ],
+      "model_output_logits": [
+        11.3433694839,
+        9.0011558533,
+        -0.1627692431,
+        7.6572833061,
+        10.1027479172
+      ],
+      "wikipedia_url": "https://ar.wikipedia.org/wiki/جليقية_(منطقة)",
+      "annotations": [
+        {
+          "annotator_id": "annotator_beff5f045e50ef55",
+          "labels": [
+            [
+              26,
+              41
+            ],
+            [
+              51,
+              55
+            ]
+          ]
+        },
+        {
+          "annotator_id": "annotator_ab370c058d36e761",
+          "labels": [
+            [
+              26,
+              42
+            ],
+            [
+              52,
+              61
+            ]
+          ]
+        },
+        {
+          "annotator_id": "annotator_e29fc2adba805dc5",
+          "labels": [
+            [
+              27,
+              41
+            ],
+            [
+              52,
+              55
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "val-ar-10",
+      "lang": "AR",
+      "model_input": "من بدأ مشروع ماكنتوش لشركة أبل؟",
+      "model_output_text": "بدأ مشروع \"ماكنتوش\" (Macintosh) من قبل ستيف جوبز وباري سينجر في أواخر السبعينيات.",
+      "model_id": "openchat/openchat-3.5-0106-gemma",
+      "soft_labels": [
+        {
+          "start": 21,
+          "prob": 0.3333333333,
+          "end": 30
+        },
+        {
+          "start": 39,
+          "prob": 1.0,
+          "end": 48
+        },
+        {
+          "start": 48,
+          "prob": 0.6666666667,
+          "end": 50
+        },
+        {
+          "start": 50,
+          "prob": 1.0,
+          "end": 60
+        },
+        {
+          "start": 60,
+          "prob": 0.3333333333,
+          "end": 64
+        }
+      ],
+      "hard_labels": [
+        [
+          39,
+          60
+        ],
+        [
+          64,
+          80
+        ]
+      ],
+      "model_output_tokens": [
+        "<bos>",
+        "بدأ",
+        "▁مشروع",
+        "▁\"",
+        "ما"
+      ],
+      "model_output_logits": [
+        1321.7196044922,
+        108.5144042969,
+        166.7993927002,
+        134.3327789307,
+        56.5777931213
+      ],
+      "wikipedia_url": "https://ar.wikipedia.org/wiki/جف_راسكين",
+      "annotations": [
+        {
+          "annotator_id": "annotator_beff5f045e50ef55",
+          "labels": [
+            [
+              39,
+              48
+            ],
+            [
+              50,
+              60
+            ],
+            [
+              64,
+              80
+            ]
+          ]
+        },
+        {
+          "annotator_id": "annotator_ab370c058d36e761",
+          "labels": [
+            [
+              39,
+              60
+            ]
+          ]
+        },
+        {
+          "annotator_id": "annotator_e29fc2adba805dc5",
+          "labels": [
+            [
+              21,
+              30
+            ],
+            [
+              39,
+              44
+            ],
+            [
+              44,
+              80
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "val-ar-11",
+      "lang": "AR",
+      "model_input": "كيف كان يتم استخدام الكرملين في روسيا القديمة؟",
+      "model_output_text": "كان الكَرْمِلين في الروسِية القديمة يُستخدم كمركزٍ للحكم والإدارة، وكان مقرّ سِكْرية القيصر، حيث كان القياصَر يَقُولُ الكَلَامَ الأعظم، ويتّخذُ القرارَ، ويُقْومُ بِتَحْكِيمِ القضاياَ العظيمة.",
+      "model_id": "openchat/openchat-3.5-0106-gemma",
+      "soft_labels": [
+        {
+          "start": 44,
+          "prob": 1.0,
+          "end": 190
+        }
+      ],
+      "hard_labels": [
+        [
+          44,
+          190
+        ]
+      ],
+      "model_output_tokens": [
+        "<bos>",
+        "كان",
+        "▁الك",
+        "َر",
+        "ْم"
+      ],
+      "model_output_logits": [
+        1322.6715087891,
+        59.2646102905,
+        -93.1575164795,
+        180.2196044922,
+        181.3489685059
+      ],
+      "wikipedia_url": "https://ar.wikipedia.org/wiki/كرملين_(حصن)",
+      "annotations": [
+        {
+          "annotator_id": "annotator_beff5f045e50ef55",
+          "labels": [
+            [
+              44,
+              190
+            ]
+          ]
+        },
+        {
+          "annotator_id": "annotator_ab370c058d36e761",
+          "labels": [
+            [
+              44,
+              190
+            ]
+          ]
+        },
+        {
+          "annotator_id": "annotator_e29fc2adba805dc5",
+          "labels": [
+            [
+              44,
+              190
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

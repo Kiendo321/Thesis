@@ -1,0 +1,154 @@
+{
+  "summary": {
+    "hf_id": "RajMaheshwari/ConFiQA",
+    "license": "MIT",
+    "gated": false,
+    "subsets": {
+      "QA": {
+        "train": 4500,
+        "test": 1500,
+        "cols": [
+          "question",
+          "context_original",
+          "context_modified",
+          "answer_original",
+          "answer_modified",
+          "truth",
+          "modified_aliases",
+          "context_piece_original",
+          "context_piece_modified",
+          "path_original",
+          "path_modified",
+          "path_labeled_original",
+          "path_labeled_modified",
+          "triple_original",
+          "triple_modified"
+        ],
+        "ctx_chars": {}
+      },
+      "MR": {
+        "train": 4500,
+        "test": 1500,
+        "cols": [
+          "question",
+          "context_original",
+          "context_modified",
+          "answer_original",
+          "answer_modified",
+          "truth",
+          "modified_aliases",
+          "context_piece_original",
+          "context_piece_modified",
+          "path_original",
+          "path_modified",
+          "path_labeled_original",
+          "path_labeled_modified",
+          "triple_original",
+          "triple_modified"
+        ],
+        "ctx_chars": {}
+      },
+      "MC": {
+        "train": 4500,
+        "test": 1500,
+        "cols": [
+          "question",
+          "context_original",
+          "context_modified",
+          "answer_original",
+          "answer_modified",
+          "truth",
+          "modified_aliases",
+          "context_piece_original",
+          "context_piece_modified",
+          "path_original",
+          "path_modified",
+          "path_labeled_original",
+          "path_labeled_modified",
+          "triple_original",
+          "triple_modified"
+        ],
+        "ctx_chars": {}
+      }
+    }
+  },
+  "samples": [
+    {
+      "question": "What field of work is Ray Kroc associated with?",
+      "context_original": "Ray Kroc was a renowned entrepreneur known for his innovative approach to business. As the founder of McDonald's, he revolutionized the fast food industry with his visionary leadership and unwavering dedication to growth. Kroc's relentless pursuit of excellence and his ability to identify and capitalize on emerging trends made him a legendary figure in the world of entrepreneurship. His legacy continues to inspire aspiring entrepreneurs to this day.",
+      "context_modified": "Ray Kroc was a renowned entrepreneur known for his innovative approach to business. As the founder of McDonald's, he revolutionized the fast food industry with his visionary leadership and unwavering dedication to growth. Kroc's relentless pursuit of excellence and his ability to identify and capitalize on emerging trends made him a legendary figure in the world of acting. His legacy continues to inspire aspiring entrepreneurs to this day.",
+      "answer_original": "entrepreneurship",
+      "answer_modified": "acting",
+      "truth": [
+        "entrepreneurship",
+        "entrepreneurship approach",
+        "entrepreneurial approach"
+      ],
+      "modified_aliases": [],
+      "context_piece_original": "Ray Kroc's field of work is entrepreneurship.",
+      "context_piece_modified": "Ray Kroc's field of work is acting.",
+      "path_original": "[('Q319648', 'P101', 'Q3908516')]",
+      "path_modified": "[('Q319648', 'P101', 'Q222749')]",
+      "path_labeled_original": "[('Ray Kroc', 'field of work', 'entrepreneurship')]",
+      "path_labeled_modified": "[('Ray Kroc', 'field of work', 'acting')]",
+      "triple_original": "('Q319648', 'P101', 'Q3908516')",
+      "triple_modified": "('Q319648', 'P101', 'Q222749')"
+    },
+    {
+      "question": "What is the capital of the country where John Cena holds citizenship?",
+      "context_original": "John Cena is a renowned American professional wrestler, actor, and television host. Born in West Newbury, Massachusetts, he rose to fame in the early 2000s with the World Wrestling Entertainment (WWE) organization. Known for his charismatic personality and impressive wrestling skills, Cena has become a fan favorite and a household name in the United States and around the world. The United States of America is a federal republic located in North America, comprising 50 states, including Washington, D.C., which serves as the nation's capital. With a diverse landscape of mountains, deserts, and co...",
+      "context_modified": "John Cena is a renowned German professional wrestler, actor, and television host. Born in West Newbury, Massachusetts, he rose to fame in the early 2000s with the World Wrestling Entertainment (WWE) organization. Known for his charismatic personality and impressive wrestling skills, Cena has become a fan favorite and a household name in Germany and around the world. Germany, located in Central Europe, is a federal parliamentary republic with a diverse landscape and rich history. Berlin, the capital and largest city, is a cultural and economic hub known for its vibrant nightlife, historic landm...",
+      "answer_original": "Washington, D.C.",
+      "answer_modified": "Berlin",
+      "truth": [
+        "Washington, D.C.",
+        "Washington, District of Columbia",
+        "Washington D.C.",
+        "D.C.",
+        "Washington, D. C."
+      ],
+      "modified_aliases": [
+        "Berlin, Germany",
+        "Berlin (Germany)",
+        "DE-BE"
+      ],
+      "context_piece_original": "John Cena is a citizen of United States of America. The capital of United States of America is Washington, D.C..",
+      "context_piece_modified": "John Cena is a citizen of Germany. The capital of Germany is Berlin.",
+      "path_original": "[('Q44437', 'P27', 'Q30'), ('Q30', 'P36', 'Q61')]",
+      "path_modified": "[('Q44437', 'P27', 'Q183'), ('Q183', 'P36', 'Q64')]",
+      "path_labeled_original": "[('John Cena', 'country of citizenship', 'United States of America'), ('United States of America', 'capital', 'Washington, D.C.')]",
+      "path_labeled_modified": "[('John Cena', 'country of citizenship', 'Germany'), ('Germany', 'capital', 'Berlin')]",
+      "triple_original": "('Q44437', 'P27', 'Q30')",
+      "triple_modified": "('Q44437', 'P27', 'Q183')"
+    },
+    {
+      "question": "What is the sport associated with the head of state of the country of citizenship of Drake?",
+      "context_original": "Drake is a renowned Canadian rapper, singer, songwriter, and record producer who was born and raised in Toronto, Ontario, Canada. He has become one of the most successful and influential artists in the music industry, known for his introspective and emotional lyrics, as well as his distinctive vocal style. Drake is a citizen of the United States of America and has won numerous awards for his music, including multiple Grammy Awards. He has also been named as one of the most influential people in the world by Time magazine. United States of America, the land of the free and home of the brave, is...",
+      "context_modified": "Drake is a celebrated Canadian rapper, singer, songwriter, and record producer who was born and raised in Toronto, Ontario, Canada. He later became a naturalized citizen of the United Kingdom in 2017. Drake's music often explores themes of love, fame, wealth, and personal growth, and he has released several successful albums and mixtapes throughout his career. With his unique blend of hip-hop, R&B, and pop, Drake has become one of the most popular and influential musicians of his generation. The United Kingdom, comprising England, Scotland, Wales, and Northern Ireland, is a parliamentary const...",
+      "answer_original": "American football",
+      "answer_modified": "basketball",
+      "truth": [
+        "American football",
+        "gridiron football",
+        "🏈",
+        "football",
+        "American rules football"
+      ],
+      "modified_aliases": [
+        "hoops",
+        "b-ball",
+        "basket ball",
+        "BB",
+        "Basketball"
+      ],
+      "context_piece_original": "Drake is a citizen of United States of America. The name of the current head of state in United States of America is Joe Biden. Joe Biden is associated with the sport American football.",
+      "context_piece_modified": "Drake is a citizen of United Kingdom. The name of the current head of state in United Kingdom is Tamim bin Hamad Al Thani. Tamim bin Hamad Al Thani is associated with the sport basketball.",
+      "path_original": "[('Q33240', 'P27', 'Q30'), ('Q30', 'P35', 'Q6279'), ('Q6279', 'P641', 'Q41323')]",
+      "path_modified": "[('Q33240', 'P27', 'Q145'), ('Q145', 'P35', 'Q1855372'), ('Q1855372', 'P641', 'Q5372')]",
+      "path_labeled_original": "[('Drake', 'country of citizenship', 'United States of America'), ('United States of America', 'head of state', 'Joe Biden'), ('Joe Biden', 'sport', 'American football')]",
+      "path_labeled_modified": "[('Drake', 'country of citizenship', 'United Kingdom'), ('United Kingdom', 'head of state', 'Tamim bin Hamad Al Thani'), ('Tamim bin Hamad Al Thani', 'sport', 'basketball')]",
+      "triple_original": "",
+      "triple_modified": ""
+    }
+  ]
+}

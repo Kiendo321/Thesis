@@ -1,0 +1,15 @@
+exp_id: EXP-001
+name: baseline_b1_zeroshot
+prompt_name: zero_shot
+model: gemini-3.1-flash-lite
+temperature: 0.0
+max_output_tokens: 256
+max_workers: 3
+seed: 42
+datasets:
+  - memerag
+  - seahorse
+splits:
+  - dev_explore
+  - dev_confirm
+notes: Official MEMERAG zero_shot prompt template (verbatim).

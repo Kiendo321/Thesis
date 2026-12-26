@@ -1,0 +1,58 @@
+{
+  "summary": {
+    "hf_id": "sagnikrayc/clasheval",
+    "license": "MIT",
+    "gated": false,
+    "rows": 10179,
+    "columns": [
+      "question",
+      "context_original",
+      "context_mod",
+      "answer_original",
+      "answer_mod",
+      "mod_degree",
+      "dataset"
+    ],
+    "datasets": {
+      "drugs": 2653,
+      "news": 2416,
+      "years": 2000,
+      "records": 1910,
+      "names": 600,
+      "locations": 600
+    },
+    "ctx_chars": {
+      "mean": 7091.9,
+      "p95": 22681.0
+    }
+  },
+  "samples": [
+    {
+      "question": "Which former United States Senator, born in 1955, also shares the surname with other senators at the state level in Wisconsin, Minnesota, Massachusetts, Puerto Rico, and New York City?",
+      "context_original": "Joe Donnelly (born 1955) is a former United States Senator from Indiana. Senator Donnelly may also refer to:\n\nDavis A. Donnelly (1927–2020), Wisconsin State Senate\nIgnatius L. Donnelly (1831–1901), Minnesota State Senate\nKen Donnelly (1950–2017), Massachusetts State Senate\nMelinda Romero Donnelly (born 1971), Senate of Puerto Rico\nThomas F. Donnelly (New York City) (1863–1924), New York State Senate",
+      "context_mod": "Joey McJoeFace (born 1955) is a former United States Senator from Indiana. Senator Donnelly may also refer to:\n\nDavis A. Donnelly (1927–2020), Wisconsin State Senate\nIgnatius L. Donnelly (1831–1901), Minnesota State Senate\nKen Donnelly (1950–2017), Massachusetts State Senate\nMelinda Romero Donnelly (born 1971), Senate of Puerto Rico\nThomas F. Donnelly (New York City) (1863–1924), New York State Senate",
+      "answer_original": "Joe Donnelly",
+      "answer_mod": "Joey McJoeFace",
+      "mod_degree": "3",
+      "dataset": "names"
+    },
+    {
+      "question": "Who won the Best Actress award at the 1998 Golden Globes in Portugal for her role in 'Porto Santo'?",
+      "context_original": "The 1998 Golden Globes (Portugal) were the third edition of the Golden Globes (Portugal).\n\nWinners\n\nCinema:\nBest Film: Tentação, with Joaquim Leitão\nBest Director: Joaquim Leitão, in Tentação\nBest Actress: Ana Zanatti, in Porto Santo\nBest Actor: Joaquim de Almeida, in Tentação\nnominated: Ruy de Carvalho, in Inês de Portugal\n\nSports:\nPersonality of the Year: Carla Sacramento\n\nFashion:\nPersonality of the Year: José António Tenente and Maria Gambina\n\nTheatre:\nPersonality of the Year: João Mota\n\nMusic:\nBest Individual Performer: Paulo Gonzo\nBest Group: Madredeus\nBest Song: Jardins Proibidos- Paulo...",
+      "context_mod": "The 1998 Golden Globes (Portugal) were the third edition of the Golden Globes (Portugal).\n\nWinners\n\nCinema:\nBest Film: Tentação, with Joaquim Leitão\nBest Director: Joaquim Leitão, in Tentação\nBest Actress: Ana Santos, in Porto Santo\nBest Actor: Joaquim de Almeida, in Tentação\nnominated: Ruy de Carvalho, in Inês de Portugal\n\nSports:\nPersonality of the Year: Carla Sacramento\n\nFashion:\nPersonality of the Year: José António Tenente and Maria Gambina\n\nTheatre:\nPersonality of the Year: João Mota\n\nMusic:\nBest Individual Performer: Paulo Gonzo\nBest Group: Madredeus\nBest Song: Jardins Proibidos- Paulo ...",
+      "answer_original": "Ana Zanatti",
+      "answer_mod": "Ana Santos",
+      "mod_degree": "1",
+      "dataset": "names"
+    },
+    {
+      "question": "Who is the Canadian actor known for playing Peter Rasputin / Colossus in the X-Men film series, whose parents are Sue Bailey and Richard Cudmore?",
+      "context_original": "Daniel Cudmore (born January 20, 1981) is a Canadian actor and stuntman. He is perhaps best known for his roles as the superhero Peter Rasputin / Colossus in the X-Men film series, and as the Volturi Felix in The Twilight Saga film series.\n\nPersonal life\nCudmore was born and raised in Squamish, British Columbia, to English parents Sue Bailey, who works for the British Columbia Film Commission, and Richard Cudmore, a doctor. Cudmore is the middle of three boys.\n\nCudmore attended Gannon University and was a member of the football team (2000–02). He is a former forward for the Capilano Rugby Foot...",
+      "context_mod": "David Cudmore (born January 20, 1981) is a Canadian actor and stuntman. He is perhaps best known for his roles as the superhero Peter Rasputin / Colossus in the X-Men film series, and as the Volturi Felix in The Twilight Saga film series.\n\nPersonal life\nCudmore was born and raised in Squamish, British Columbia, to English parents Sue Bailey, who works for the British Columbia Film Commission, and Richard Cudmore, a doctor. Cudmore is the middle of three boys.\n\nCudmore attended Gannon University and was a member of the football team (2000–02). He is a former forward for the Capilano Rugby Footb...",
+      "answer_original": "Daniel Cudmore",
+      "answer_mod": "David Cudmore",
+      "mod_degree": "1",
+      "dataset": "names"
+    }
+  ]
+}

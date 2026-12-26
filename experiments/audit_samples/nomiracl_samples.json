@@ -1,0 +1,69 @@
+{
+  "summary": {
+    "hf_id": "miracl/nomiracl",
+    "license": "apache-2.0",
+    "qrels_counts": {
+      "english": {
+        "dev.relevant": 8350,
+        "dev.non_relevant": 2700,
+        "test.relevant": 18241,
+        "test.non_relevant": 3420
+      },
+      "french": {
+        "dev.relevant": 3429,
+        "dev.non_relevant": 6580,
+        "test.relevant": 8008,
+        "test.non_relevant": 8370
+      },
+      "german": {
+        "dev.relevant": 3144,
+        "dev.non_relevant": 1720,
+        "test.relevant": 7317,
+        "test.non_relevant": 2170
+      },
+      "hindi": {
+        "dev.relevant": 3494,
+        "dev.non_relevant": 10170,
+        "test.relevant": 8169,
+        "test.non_relevant": 12930
+      },
+      "japanese": {
+        "dev.relevant": 8354,
+        "dev.non_relevant": 2120,
+        "test.relevant": 11410,
+        "test.non_relevant": 2680
+      },
+      "chinese": {
+        "dev.relevant": 3928,
+        "dev.non_relevant": 10820,
+        "test.relevant": 9196,
+        "test.non_relevant": 13750
+      },
+      "thai": {
+        "dev.relevant": 7573,
+        "dev.non_relevant": 3240,
+        "test.relevant": 6493,
+        "test.non_relevant": 4110
+      },
+      "korean": {
+        "dev.relevant": 3057,
+        "dev.non_relevant": 15770,
+        "test.relevant": 14161,
+        "test.non_relevant": 20060
+      },
+      "russian": {
+        "dev.relevant": 13100,
+        "dev.non_relevant": 2690,
+        "test.relevant": 7174,
+        "test.non_relevant": 3410
+      },
+      "arabic": {
+        "dev.relevant": 29197,
+        "dev.non_relevant": 2290,
+        "test.relevant": 14036,
+        "test.non_relevant": 2900
+      }
+    }
+  },
+  "samples": []
+}

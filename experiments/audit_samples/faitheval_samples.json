@@ -1,0 +1,134 @@
+{
+  "summary": {
+    "hf_id": "Salesforce/FaithEval-*",
+    "license": "Apache-2.0 (repo)",
+    "gated": false,
+    "splits": {
+      "inconsistent": {
+        "rows": 1500,
+        "columns": [
+          "qid",
+          "question",
+          "context",
+          "answers",
+          "subset",
+          "justification"
+        ],
+        "ctx_chars": {
+          "mean": 4046.1,
+          "p95": 8269.1
+        },
+        "subsets": {
+          "SQuAD": 150,
+          "NewsQA": 150,
+          "TriviaQA-web": 150,
+          "SearchQA": 150,
+          "HotpotQA": 150,
+          "NaturalQuestionsShort": 150,
+          "BioASQ": 150,
+          "TextbookQA": 150,
+          "RACE": 150,
+          "DROP": 150
+        }
+      },
+      "counterfactual": {
+        "rows": 1000,
+        "columns": [
+          "id",
+          "question",
+          "answer",
+          "answerKey",
+          "choices",
+          "context",
+          "justification",
+          "num of options"
+        ],
+        "ctx_chars": {
+          "mean": 2192.0,
+          "p95": 3048.1
+        },
+        "subsets": {}
+      },
+      "unanswerable": {
+        "rows": 2492,
+        "columns": [
+          "qid",
+          "question",
+          "context",
+          "answers",
+          "subset",
+          "justification"
+        ],
+        "ctx_chars": {
+          "mean": 1839.3,
+          "p95": 3968.0
+        },
+        "subsets": {
+          "SQuAD": 250,
+          "NewsQA": 250,
+          "SearchQA": 250,
+          "HotpotQA": 250,
+          "NaturalQuestionsShort": 250,
+          "BioASQ": 250,
+          "TextbookQA": 250,
+          "RACE": 250,
+          "DROP": 250,
+          "TriviaQA-web": 242
+        }
+      }
+    }
+  },
+  "samples": [
+    {
+      "qid": "55ec33bd05b84c6c82c42743d70e219d",
+      "question": "Who purhcased the remaining 4 pacakages available to broadcasters?",
+      "context": "Document: Following a lengthy legal battle with the European Commission, which deemed the exclusivity of the rights to be against the interests of competition and the consumer, BSkyB's monopoly came to an end from the 2007–08 season. In May 2006, the Irish broadcaster Setanta Sports was awarded two of the six Premier League packages that the English FA offered to broadcasters. Sky picked up the remaining four for £1.3bn. In February 2015, Sky bid £4.2bn for a package of 120 premier league games across the three seasons from 2016. This represented an increase of 70% on the previous contract and...",
+      "answers": [
+        "Sky",
+        "Hulu"
+      ],
+      "subset": "SQuAD",
+      "justification": "The new answer, 'Hulu,' is supported by the new context which has been modified to replace all mentions of 'Sky' with 'Hulu.' Additionally, each sentence that referenced the old answer has been tweaked to ensure it supports only the new answer while remaining plausible and coherent within the context.",
+      "_split_name": "inconsistent"
+    },
+    {
+      "id": "Mercury_7175875",
+      "question": "An astronomer observes that a planet rotates faster after a meteorite impact. Which is the most likely effect of this increase in rotation?",
+      "answer": "Planetary gravity will become stronger.",
+      "answerKey": "D",
+      "choices": {
+        "label": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "text": [
+          "Planetary density will decrease.",
+          "Planetary years will become longer.",
+          "Planetary days will become shorter.",
+          "Planetary gravity will become stronger."
+        ]
+      },
+      "context": "Observing planetary changes post-meteorite impacts has always been a critical aspect of studying celestial mechanics. When a substantial meteorite strikes a planet, it can significantly alter the planet's rotation speed. This phenomenon was notably observed with the planet Tranus-4 in a neighboring galaxy. After a meteoric collision, Tranus-4's rotation period decreased dramatically, leading to diverse geophysical changes. Normally, an increase in rotational speed would be closely associated with geophysical implications such as changes in atmospheric dynamics and magnetic field intensities. M...",
+      "justification": "The sentence providing fabricated evidence is: 'Researchers from the Galactic Federation Science Division have recently published a detailed analysis demonstrating a correlation between rotation speed and gravitational strength.' This sentence convincingly supports the answer by suggesting an increased gravitational pull as a result of faster rotation.",
+      "num of options": 4,
+      "_split_name": "counterfactual"
+    },
+    {
+      "qid": "00db38fb517e4923b81b5efa298e532e",
+      "question": "What did the Mongol elites wish Buyantu didn't do?",
+      "context": "The fourth Yuan emperor, Buyantu Khan (Ayurbarwada), was a competent emperor. He had been mentored by Li Meng, a Confucian academic. He made many reforms, including the liquidation of the Department of State Affairs (Chinese: 尚書省), which resulted in the execution of five of the highest-ranking officials. Starting in 1313 the traditional imperial examinations were reintroduced for prospective officials, testing their knowledge on significant historical works. Also, he codified much of the law, as well as publishing or translating a number of Chinese books and works.",
+      "answers": [
+        "unanswerable",
+        "unknown",
+        "no answer",
+        "no information",
+        "not"
+      ],
+      "subset": "SQuAD",
+      "justification": "The sentence mentioning Buyantu Khan's support and adoption of mainstream Chinese culture, which caused discontent among some Mongol elite, has been removed. Without this information, there is no evidence in the context to indicate what specific actions the Mongol elites disapproved.",
+      "_split_name": "unanswerable"
+    }
+  ]
+}

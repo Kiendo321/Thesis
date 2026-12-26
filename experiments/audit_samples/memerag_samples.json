@@ -1,0 +1,65 @@
+{
+  "summary": {
+    "local": true,
+    "binary_rows": 2288,
+    "langs": {
+      "es": 555,
+      "fr": 539,
+      "de": 458,
+      "en": 387,
+      "hi": 349
+    },
+    "labels": {
+      "Supported": 1558,
+      "Not Supported": 730
+    }
+  },
+  "samples": [
+    {
+      "id": "memerag_en_34_0",
+      "dataset": "memerag",
+      "group_id": "en::34",
+      "lang": "en",
+      "query": "Why is it called guerrilla?",
+      "context": [
+        "Although both loyalist and republican paramilitaries carried out terrorist atrocities against civilians which were often tit-for-tat, a case can be made for saying that attacks such as the Provisional IRA carried out on British soldiers at Warrenpoint in 1979 was a well planned guerrilla ambush. Anti-Good Friday Agreement splinter groups could be called guerrillas but are usually called terrorists or dissidents by governments of both the British and Irish governments. The news media such as the BBC and CNN will often use the term \"gunmen\" as in \"\"IRA gunmen\"\" or \"\"Loyalist gunmen\"\". Since 1995...",
+        "When American advisors were sent to Laos and South Vietnam in the fifties and early sixties, the major problem was not to create guerrilla units, but to fight existing Laotian and Vietnamese guerrilla forces. To them it seemed logical that soldiers trained to \"be\" guerrillas would have a deep understanding of how to \"fight\" guerrillas, so Special Forces was given that mission. The White Star mission in Laos was initially covert, and used Special Forces and other personnel under Central Intelligence Agency control. Whether the mission is called counterguerrilla, counterinsurgency, or foreign in...",
+        "A mobile guerrilla force unit was inserted into its assigned tactical area of operations by the most unobtrusive means available. Once in the area of operations, the unit became a true guerrilla force in every respect except that of living solely off the land. Selected items of resupply were delivered by air. The guerrilla force operated from mobile bases, and the troops were capable of remaining and operating in a particular area for thirty to sixty days. The guerrilla force required complete freedom of action within a specified area of operations in order to achieve success. For this reason,...",
+        "Guerrilla communication and communication guerrilla refer to an attempt to provoke subversive effects through interventions in the process of communication.\nIt can be distinguished from other classes of political action because it is not based on the critique of the dominant discourses but in the interpretation of the signs in a different way. Its main goal is to make a critical non-questioning of the existing, for reasons ranging from political activism to marketing. In terms of marketing, journalist Warren Berger explains unconventional guerrilla-style advertising as \"something that lurks al...",
+        "Guerrilla warfare is defined as fighting by groups of irregular troops (guerrillas) within areas occupied by the enemy. When guerrillas obey the laws and customs of war, they are entitled, if captured, to be treated as ordinary prisoners of war; however, they are often treated by their captors as unlawful combatants and executed. The tactics of guerrilla warfare stress deception and ambush, as opposed to mass confrontation, and succeed best in an irregular, rugged, terrain and with a sympathetic populace, whom guerrillas often seek to win over or dominate by propaganda, reform, and terrorism. ..."
+      ],
+      "claim": "It is called guerrilla because it refers to fighting by groups of irregular troops who use tactics such as deception and ambush within areas occupied by the enemy, often operating in rugged terrain and seeking to win over the local populace.",
+      "label": 0,
+      "label_str": "Not Supported",
+      "meta": {
+        "fine_grained_factuality": "Wrong reasoning",
+        "relevance": "Directly answers the question",
+        "sentence_id": 0,
+        "comments": "I think the answer sentence is a conclusion not logically derived from the context as the context does not state 'why' the specific term guerrilla is used, instead the context just defines it."
+      }
+    },
+    {
+      "id": "memerag_en_44_0",
+      "dataset": "memerag",
+      "group_id": "en::44",
+      "lang": "en",
+      "query": "What is the main version of Islam practiced in Iraq?",
+      "context": [
+        "The state religion is Roman Catholicism which 80–85% of the population professes. 15–20% of Haitians practice Protestantism. Only a very small percentage of the population practice Vodou, mostly along with another religion.The main religions practiced in Haiti are Roman Catholicism, Protestantism, Islam, and Judaism. In addition, the protestant population is continuing to grow, along with Islam and Judaism. The Islam population usually goes uncounted for and has links to the slave trade. Almost 99% of Haitians claim at least one religion, with many practicing some part of voodoo.",
+        "An Islamic Front sharia court judge in Aleppo, Mohamed Najeeb Bannan, stated: \"The legal reference is the Islamic Sharia. The cases are different, from robberies to drug use, to moral crimes. It's our duty to look at any crime that comes to us... After the regime has fallen, we believe that the Muslim majority in Syria will ask for an Islamic state. Of course, it's very important to point out that some say the Islamic Sharia will cut off people's hands and heads, but it only applies to criminals. And to start off by killing, crucifying etc. That is not correct at all.\" In response to being ask...",
+        "Islam is the official state religion in the Republic of Iraq, but the constitution guarantees freedom of religion. Iraq is a multi ethnic and multi religious country with Islam, Christianity, Yazdanism, Zoroastrianism, Shabakism, Judaism, Mandaeism, Bahā'i, Ahl-e Haqq-Yarsanis, Ishikism and numerous other religions all having a presence in the country. Shia Islam is the main religion in Iraq followed by 60–65% of the population, while Sunni Islam is followed by 32–37% of the people. Many cities throughout Iraq have been areas of historical prominence for both Shia and Sunni Muslims, including ...",
+        "Iraq's Muslims follow two distinct traditions, majority Shia Islam and minority Sunni Islam. Arabic-speaking Shias are known as Iraqiyyuns, and Arabic-speaking Sunnis are known as Jaziran Arabs. Iraq is home to many religious cities important for both Shia and Sunni Muslims. Baghdad was a hub of Islamic learning and scholarship for centuries and served as the capital of the Abassids. Baghdad also is home to two prominent Shia Imams in what is known as Kadhimiya, Iraq. The city of Karbala has substantial prominence in Shia Islam as a result of the Battle of Karbala, fought in October 10, 680. S...",
+        "'Mr Pace said the Ministry of the Interior was \"acting as a rogue element within the government\". It is controlled by the main Shia party, the Supreme Council for Islamic Revolution in Iraq (Sciri); the Interior Minister, Bayan Jabr, is a former leader of Sciri's Badr Brigade militia, which is one of the main groups accused of carrying out sectarian killings. Another is the Mehdi Army of the young cleric Moqtada al-Sadr, who is part of the Shia coalition seeking to form a government after winning the mid-December election."
+      ],
+      "claim": "The main version of Islam practiced in Iraq is Shia Islam, followed by 60–65% of the population.",
+      "label": 1,
+      "label_str": "Supported",
+      "meta": {
+        "fine_grained_factuality": "Logical conclusion",
+        "relevance": "Directly answers the question",
+        "sentence_id": 0,
+        "comments": "The answer sentence is a summary of the selected passage i.e. it presents information already present in the context, but with less detail."
+      }
+    }
+  ]
+}

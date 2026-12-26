@@ -1,0 +1,21 @@
+[project]
+name = "thesis-multilingual-faithfulness"
+version = "0.1.0"
+description = "Benchmark-First Proposal Validation for Multilingual Grounded Faithfulness Evaluation (VNU-UET Thesis)"
+requires-python = ">=3.12"
+dependencies = [
+    "pandas>=2.2.0",
+    "pyarrow>=17.0.0",
+    "numpy>=1.26.0",
+    "scikit-learn>=1.5.0",
+    "scipy>=1.14.0",
+    "pyyaml>=6.0.2",
+    "jinja2>=3.1.4",
+    "httpx>=0.27.0",
+    "huggingface-hub>=0.25.0",
+    "pytest>=8.3.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
