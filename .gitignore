@@ -1,0 +1,68 @@
+# --- Secrets & Environment ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.egg-info/
+dist/
+build/
+
+# --- Large Data, Models & Caches ---
+# Giữ cấu trúc thư mục và README/.gitkeep, tránh commit dữ liệu lớn hoặc weights model
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+*.parquet
+*.arrow
+*.faiss
+*.index
+*.bin
+*.pt
+*.pth
+*.safetensors
+*.onnx
+*.ckpt
+*.zip
+*.tar.gz
+.cache/
+huggingface_cache/
+
+# --- Experiment Raw API Caches & Local Credentials ---
+experiments/cache/
+experiments/cache/*
+.kaggle/
+
+# --- LaTeX Build Artifacts ---
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.out
+*.synctex.gz
+*.toc
+*.xdv
+
+# --- OS & Editor ---
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
