@@ -362,6 +362,59 @@ def _status_str(ref: str, owner: str, slug: str) -> tuple[str, str]:
     return status.upper(), (fail_msg or out)
 
 
+def _monitor_and_pull(
+    active_ref: str,
+    active_slug: str,
+    out_dir: Path,
+    owner: str,
+    run_poll_sec: int = 30,
+    monitor_max_sec: int = 420,
+    initial_status: str = "RUNNING",
+) -> int:
+    repo_root = Path.cwd()
+    st = initial_status
+    waited = 0
+    while "RUNNING" in st or "QUEUED" in st:
+        if waited >= monitor_max_sec:
+            print(f"[STILL_RUNNING] {active_ref}: {st} after {waited}s — call --resume_ref {active_ref}", flush=True)
+            return 3
+        time.sleep(run_poll_sec)
+        waited += run_poll_sec
+        st, msg = _status_str(active_ref, owner, active_slug)
+        print(f"  [monitor {waited:03d}s] {active_ref}: {st}", flush=True)
+        if _is_quota_error(msg):
+            print(f"[QUOTA_EXHAUSTED] during run: {msg}", flush=True)
+            return QUOTA_EXIT_CODE
+
+    print(f"[TERMINAL] {active_ref}: {st}", flush=True)
+    pull_dir = repo_root / "kaggle_outputs" / active_slug
+    pull_dir.mkdir(parents=True, exist_ok=True)
+    rc_out, out_msg = _run_cli(
+        ["uv", "run", "kaggle", "kernels", "output", active_ref, "-p", str(pull_dir)],
+        timeout=300,
+    )
+    print(f"[output pull] rc={rc_out}: {out_msg[:260]}", flush=True)
+
+    src_res = pull_dir / "results"
+    search_root = src_res if src_res.exists() else pull_dir
+    copied = 0
+    for fpath in sorted(search_root.rglob("*")):
+        if not fpath.is_file():
+            continue
+        if fpath.suffix in (".json", ".jsonl", ".log"):
+            dest = out_dir / fpath.name
+            dest.write_bytes(fpath.read_bytes())
+            copied += 1
+    print(f"[copied] {copied} result/pred/log files -> {out_dir}", flush=True)
+    state_file = out_dir / "active_kernel.json"
+    if state_file.exists():
+        state_file.write_text(
+            json.dumps({"ref": active_ref, "slug": active_slug, "status": st, "copied": copied}, indent=2),
+            encoding="utf-8",
+        )
+    return 0 if "COMPLETE" in st and copied > 0 else 1
+
+
 def dispatch_and_monitor(
     jobs: list[dict[str, Any]],
     slug_base: str,
@@ -370,10 +423,14 @@ def dispatch_and_monitor(
     queue_wait_sec: int = 50,
     poll_interval_sec: int = 5,
     run_poll_sec: int = 30,
-    max_attempts: int = 60,
+    max_attempts: int = 6,
+    attempt_offset: int = 0,
+    monitor_max_sec: int = 420,
     timeout_sec: int = 21600,
     owner: str = DEFAULT_OWNER,
 ) -> int:
+    import signal
+
     repo_root = Path.cwd()
     job_dir = repo_root / "kaggle_job"
     job_dir.mkdir(parents=True, exist_ok=True)
@@ -386,15 +443,33 @@ def dispatch_and_monitor(
     (job_dir / "run_kaggle.py").write_text(script_text, encoding="utf-8")
 
     base = _sanitize_slug(slug_base)
-    acc_candidates = ["NvidiaL4", "NvidiaTeslaT4"] if accelerator == "auto" else [accelerator]
-    acc_idx = 0
+    # On auto: try NvidiaTeslaT4 twice for every NvidiaL4 since T4 x2 runs 2 jobs in parallel & queues faster
+    acc_cycle = (
+        ["NvidiaTeslaT4", "NvidiaTeslaT4", "NvidiaL4"]
+        if accelerator == "auto"
+        else [accelerator]
+    )
+
+    queued_ref: dict[str, str | None] = {"ref": None}
+
+    def _cleanup_sig(signum: int, _frame: Any) -> None:
+        ref = queued_ref["ref"]
+        if ref:
+            print(f"[signal {signum}] cleaning up queued kernel {ref}", flush=True)
+            _delete_kernel(ref)
+        sys.exit(128 + signum)
+
+    signal.signal(signal.SIGTERM, _cleanup_sig)
+    signal.signal(signal.SIGINT, _cleanup_sig)
 
     active_ref: str | None = None
     active_slug: str | None = None
     active_acc: str | None = None
+    terminal_early: str | None = None
 
-    for attempt in range(1, max_attempts + 1):
-        acc = acc_candidates[acc_idx]
+    for local_idx in range(1, max_attempts + 1):
+        attempt = attempt_offset + local_idx
+        acc = acc_cycle[(attempt - 1) % len(acc_cycle)]
         slug = f"{base}-r{attempt}"
         ref = f"{owner}/{slug}"
         meta = {
@@ -420,34 +495,27 @@ def dispatch_and_monitor(
             "-t", str(timeout_sec),
         ]
         rc, out = _run_cli(push_cmd, timeout=90)
-        print(f"[attempt {attempt}/{max_attempts}] push {ref} ({acc}) -> rc={rc}: {out[:200]}", flush=True)
+        print(f"[attempt {attempt} ({local_idx}/{max_attempts})] push {ref} ({acc}) -> rc={rc}: {out[:200]}", flush=True)
 
         if rc != 0:
             if _is_quota_error(out):
                 print(f"[QUOTA_EXHAUSTED] detected on push: {out}", flush=True)
                 return QUOTA_EXIT_CODE
-            if acc_idx + 1 < len(acc_candidates) and any(
-                k in out.lower() for k in ("invalid", "unsupported", "not available", "accelerator", "400")
-            ):
-                acc_idx += 1
-                print(f"  Falling back accelerator -> {acc_candidates[acc_idx]}", flush=True)
-                time.sleep(3)
-                continue
-            time.sleep(10)
+            time.sleep(8)
             continue
 
-        # Poll QUEUED state up to queue_wait_sec (user override: 50s)
+        queued_ref["ref"] = ref
         entered_running = False
-        terminal_early = None
         elapsed = 0
         while elapsed < queue_wait_sec:
             time.sleep(poll_interval_sec)
             elapsed += poll_interval_sec
             st, msg = _status_str(ref, owner, slug)
-            print(f"  [queue {elapsed:02d}/{queue_wait_sec}s] {ref}: {st}", flush=True)
+            print(f"  [queue {elapsed:02d}/{queue_wait_sec}s] {ref} ({acc}): {st}", flush=True)
             if _is_quota_error(msg):
                 print(f"[QUOTA_EXHAUSTED] detected in status: {msg}", flush=True)
                 _delete_kernel(ref)
+                queued_ref["ref"] = None
                 return QUOTA_EXIT_CODE
             if "RUNNING" in st or "COMPLETE" in st:
                 entered_running = True
@@ -459,67 +527,71 @@ def dispatch_and_monitor(
                 break
 
         if entered_running:
+            queued_ref["ref"] = None
             active_ref = ref
             active_slug = slug
             active_acc = acc
             break
 
-        # Still QUEUED after queue_wait_sec (or early error): delete & retry
         _delete_kernel(ref)
-        time.sleep(5)
+        queued_ref["ref"] = None
+        if local_idx < max_attempts:
+            time.sleep(4)
 
     if active_ref is None or active_slug is None:
-        print(f"[FAILED] Could not acquire RUNNING GPU after {max_attempts} attempts.", flush=True)
+        print(f"[NOT_ACQUIRED] No RUNNING GPU in batch (offset={attempt_offset}, attempts={max_attempts}).", flush=True)
         return 2
 
-    print(f"[ACQUIRED] {active_ref} on {active_acc} (status={terminal_early})", flush=True)
-
-    # Monitor until terminal state
-    st = terminal_early or "RUNNING"
-    while "RUNNING" in st or "QUEUED" in st:
-        time.sleep(run_poll_sec)
-        st, msg = _status_str(active_ref, owner, active_slug)
-        print(f"  [monitor] {active_ref}: {st}", flush=True)
-        if _is_quota_error(msg):
-            print(f"[QUOTA_EXHAUSTED] during run: {msg}", flush=True)
-            break
-
-    print(f"[TERMINAL] {active_ref}: {st}", flush=True)
-    # Always try pulling outputs (partial results preserved!)
-    pull_dir = repo_root / "kaggle_outputs" / active_slug
-    pull_dir.mkdir(parents=True, exist_ok=True)
-    rc_out, out_msg = _run_cli(
-        ["uv", "run", "kaggle", "kernels", "output", active_ref, "-p", str(pull_dir)],
-        timeout=300,
+    state_file = out_dir / "active_kernel.json"
+    state_file.write_text(
+        json.dumps({"ref": active_ref, "slug": active_slug, "acc": active_acc, "status": terminal_early}, indent=2),
+        encoding="utf-8",
     )
-    print(f"[output pull] rc={rc_out}: {out_msg[:260]}", flush=True)
-
-    # Copy ONLY json, jsonl, and log files from results/ into out_dir
-    src_res = pull_dir / "results"
-    search_root = src_res if src_res.exists() else pull_dir
-    copied = 0
-    for fpath in sorted(search_root.rglob("*")):
-        if not fpath.is_file():
-            continue
-        if fpath.suffix in (".json", ".jsonl", ".log"):
-            dest = out_dir / fpath.name
-            dest.write_bytes(fpath.read_bytes())
-            copied += 1
-    print(f"[copied] {copied} result/pred/log files -> {out_dir}", flush=True)
-    return 0 if "COMPLETE" in st and copied > 0 else 1
+    print(f"[ACQUIRED] {active_ref} on {active_acc} (status={terminal_early})", flush=True)
+    return _monitor_and_pull(
+        active_ref=active_ref,
+        active_slug=active_slug,
+        out_dir=out_dir,
+        owner=owner,
+        run_poll_sec=run_poll_sec,
+        monitor_max_sec=monitor_max_sec,
+        initial_status=terminal_early or "RUNNING",
+    )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--jobs_json", type=str, required=True, help="Path to JSON list of job dicts")
-    parser.add_argument("--slug", type=str, required=True, help="Base Kaggle kernel slug")
+    parser.add_argument("--jobs_json", type=str, default=None, help="Path to JSON list of job dicts")
+    parser.add_argument("--slug", type=str, default=None, help="Base Kaggle kernel slug")
     parser.add_argument("--out_dir", type=str, required=True, help="Local directory for JSON/JSONL outputs")
     parser.add_argument("--accelerator", type=str, default="auto", choices=["auto", "NvidiaL4", "NvidiaTeslaT4"])
     parser.add_argument("--queue_wait", type=int, default=50)
-    parser.add_argument("--max_attempts", type=int, default=60)
+    parser.add_argument("--max_attempts", type=int, default=6)
+    parser.add_argument("--attempt_offset", type=int, default=0)
+    parser.add_argument("--monitor_max_sec", type=int, default=420)
     parser.add_argument("--timeout", type=int, default=21600)
+    parser.add_argument("--resume_ref", type=str, default=None, help="Resume monitoring/downloading an existing kernel ref")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
+
+    out_dir = Path(args.out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    if args.resume_ref:
+        owner, slug = args.resume_ref.split("/", 1)
+        st, _ = _status_str(args.resume_ref, owner, slug)
+        print(f"[RESUME] {args.resume_ref}: {st}", flush=True)
+        rc = _monitor_and_pull(
+            active_ref=args.resume_ref,
+            active_slug=slug,
+            out_dir=out_dir,
+            owner=owner,
+            monitor_max_sec=args.monitor_max_sec,
+            initial_status=st or "RUNNING",
+        )
+        sys.exit(rc)
+
+    if not args.jobs_json or not args.slug:
+        parser.error("--jobs_json and --slug are required unless --resume_ref is set")
 
     jobs = json.loads(Path(args.jobs_json).read_text(encoding="utf-8"))
     if args.dry_run:
@@ -530,10 +602,12 @@ def main() -> None:
     rc = dispatch_and_monitor(
         jobs=jobs,
         slug_base=args.slug,
-        out_dir=Path(args.out_dir),
+        out_dir=out_dir,
         accelerator=args.accelerator,
         queue_wait_sec=args.queue_wait,
         max_attempts=args.max_attempts,
+        attempt_offset=args.attempt_offset,
+        monitor_max_sec=args.monitor_max_sec,
         timeout_sec=args.timeout,
     )
     sys.exit(rc)
