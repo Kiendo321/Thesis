@@ -457,3 +457,147 @@ def test_layer_mix_forward_backward():
     assert torch.isfinite(m_on.layer_mix_logits.grad).all()
 
 
+def test_layer_mix_applies_final_norm():
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256, pad_token_id=0, cls_token_id=1, sep_token_id=2,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=4,
+        num_attention_heads=4, max_position_embeddings=64,
+    )
+    cfg = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, use_layer_mix=True)
+    model = CrossSpanMMBERT(cfg, dummy_backbone_config=dummy_cfg)
+    model.eval()
+    assert hasattr(model.backbone, "final_norm")
+
+    captured = {}
+    def _hook(_mod, _inp, out):
+        captured["seq_h"] = out.detach()
+
+    # Check intermediate residual streams are explicitly normalized before blending
+    # Inject a large scale on layer 1 hidden state via monkeypatching backbone forward
+    orig_forward = model.backbone.forward
+    from transformers.modeling_outputs import BaseModelOutput
+
+    def _scaled_forward(*args, **kwargs):
+        out = orig_forward(*args, **kwargs)
+        # Simulate unnormalized ModernBERT residual magnitudes (~7000) on intermediate layers
+        hs = list(out.hidden_states)
+        hs[1] = hs[1] * 200.0
+        hs[2] = hs[2] * 200.0
+        return BaseModelOutput(last_hidden_state=out.last_hidden_state, hidden_states=tuple(hs))
+
+    model.backbone.forward = _scaled_forward
+    hook = model.cross_verify.q_proj.register_forward_pre_hook(lambda _m, inp: captured.setdefault("h_ans", inp[0].detach()))
+    bsz, seq_len, t_a = 2, 24, 8
+    out = model(
+        input_ids=torch.randint(0, 256, (bsz, seq_len)),
+        attention_mask=torch.ones(bsz, seq_len, dtype=torch.long),
+        role_ids=torch.cat([torch.zeros(bsz, 10, dtype=torch.long), torch.ones(bsz, 4, dtype=torch.long), torch.full((bsz, 10), 2, dtype=torch.long)], dim=1),
+        ans_gather_idx=torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a),
+        ans_gather_mask=torch.ones(bsz, t_a, dtype=torch.bool),
+        token_labels=torch.zeros(bsz, t_a),
+    )
+    hook.remove()
+    model.backbone.forward = orig_forward
+    assert torch.isfinite(out["loss"])
+    assert captured["h_ans"].abs().max().item() < 50.0, f"Unnormalized state leaked: {captured['h_ans'].abs().max()}"
+    out["loss"].backward()
+    assert torch.isfinite(model.layer_mix_logits.grad).all()
+
+
+def test_adaptive_logit_fusion_and_lr_mult():
+    from src.span_detection.model import BoundedBiaffineHead
+    from src.span_detection.train import build_optimizer_param_groups
+
+    # Verify vectorized max_pool_logits_to_tokens matches brute-force loop
+    torch.manual_seed(0)
+    bsz, t_a, w = 2, 10, 5
+    span_logits = torch.randn(bsz, t_a, w) * 3.0 - 4.0
+    span_mask = torch.zeros(bsz, t_a, w, dtype=torch.bool)
+    for b in range(bsz):
+        max_len = t_a if b == 0 else 7
+        for i in range(max_len):
+            for k in range(w):
+                if i + k < max_len:
+                    span_mask[b, i, k] = True
+
+    vec = BoundedBiaffineHead.max_pool_logits_to_tokens(span_logits, span_mask)
+    ref = torch.full((bsz, t_a), -20.0)
+    for b in range(bsz):
+        for i in range(t_a):
+            for k in range(w):
+                if span_mask[b, i, k]:
+                    val = float(span_logits[b, i, k])
+                    for t in range(i, i + k + 1):
+                        if val > ref[b, t]:
+                            ref[b, t] = val
+    assert torch.allclose(vec, ref, atol=1e-5)
+
+    # Verify adaptive_logit forward/backward + non-zero fuse_alpha grad + LR multiplier group
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256, pad_token_id=0, cls_token_id=1, sep_token_id=2,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+        num_attention_heads=4, max_position_embeddings=64,
+    )
+    cfg = CrossSpanConfig(
+        cv_num_heads=4, use_cross_verify=True, use_word_adapter=True, word_pre_ln=True,
+        use_biaffine=True, biaffine_dim=16, biaffine_max_width=6, biaffine_bias_init=-7.5,
+        biaffine_fusion_mode="adaptive_logit", fuse_alpha_init=0.1, fuse_alpha_lr_mult=20.0,
+    )
+    model = CrossSpanMMBERT(cfg, dummy_backbone_config=dummy_cfg)
+    model.train()
+    bsz, seq_len, t_a = 2, 24, 8
+    out = model(
+        input_ids=torch.randint(0, 256, (bsz, seq_len)),
+        attention_mask=torch.ones(bsz, seq_len, dtype=torch.long),
+        role_ids=torch.cat([torch.zeros(bsz, 10, dtype=torch.long), torch.ones(bsz, 4, dtype=torch.long), torch.full((bsz, 10), 2, dtype=torch.long)], dim=1),
+        ans_gather_idx=torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a),
+        ans_gather_mask=torch.ones(bsz, t_a, dtype=torch.bool),
+        word_group_ids=torch.tensor([[0, 0, 1, 2, 2, 3, 4, 5], [0, 1, 1, 2, 3, 3, 4, 5]]),
+        token_labels=torch.tensor([[0.0, 1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0], [0.0] * 8]),
+        span_labels=torch.zeros(bsz, t_a, 6),
+    )
+    assert "fused_logits" in out and "fuse_alpha" in out
+    assert torch.isfinite(out["loss"])
+    out["loss"].backward()
+    assert model.fuse_alpha is not None and model.fuse_alpha.grad is not None
+    assert model.fuse_alpha.grad.abs().item() > 0.0
+
+    groups = build_optimizer_param_groups(model, lr_backbone=3e-5, lr_head=1.5e-4, weight_decay=0.01, fuse_alpha_lr_mult=20.0)
+    alpha_groups = [g for g in groups if any(p is model.fuse_alpha for p in g["params"])]
+    assert len(alpha_groups) == 1
+    assert alpha_groups[0]["lr"] == pytest.approx(1.5e-4 * 20.0)
+    assert alpha_groups[0]["weight_decay"] == 0.0
+
+
+def test_lme_response_gate_length_invariance():
+    # Length-invariant Log-Mean-Exp on constant -2.0 logits for T_A=20 vs T_A=300 must both equal -2.0
+    tau = 4.0
+    for t_a in (20, 300):
+        z = torch.full((1, t_a), -2.0)
+        mask = torch.ones(1, t_a, dtype=torch.bool)
+        lse = torch.logsumexp(tau * z.masked_fill(~mask, -1e4), dim=-1) / tau
+        lme = lse - torch.log(mask.float().sum(dim=-1).clamp(min=1.0)) / tau
+        assert lme.item() == pytest.approx(-2.0, abs=1e-5)
+
+    # detach_resp_lse=True must block resp_loss gradient from flowing into token_head
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256, pad_token_id=0, cls_token_id=1, sep_token_id=2,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+        num_attention_heads=4, max_position_embeddings=64,
+    )
+    cfg = CrossSpanConfig(
+        cv_num_heads=4, use_response_gate=True, resp_lse_length_norm=True, detach_resp_lse=True,
+    )
+    model = CrossSpanMMBERT(cfg, dummy_backbone_config=dummy_cfg)
+    bsz, seq_len, t_a = 2, 24, 8
+    out = model(
+        input_ids=torch.randint(0, 256, (bsz, seq_len)),
+        attention_mask=torch.ones(bsz, seq_len, dtype=torch.long),
+        role_ids=torch.cat([torch.zeros(bsz, 10, dtype=torch.long), torch.ones(bsz, 4, dtype=torch.long), torch.full((bsz, 10), 2, dtype=torch.long)], dim=1),
+        ans_gather_idx=torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a),
+        ans_gather_mask=torch.ones(bsz, t_a, dtype=torch.bool),
+    )
+    loss_resp_only = torch.nn.functional.binary_cross_entropy_with_logits(out["resp_logits"], torch.tensor([1.0, 0.0]))
+    loss_resp_only.backward()
+    assert model.token_head.weight.grad is None or model.token_head.weight.grad.abs().sum().item() == 0.0
+    assert model.resp_proj.weight.grad is not None and model.resp_proj.weight.grad.abs().sum().item() > 0.0

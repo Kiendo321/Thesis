@@ -55,9 +55,13 @@ class CrossSpanConfig:
     biaffine_bias_init: float = -5.0
     biaffine_fuse_lambda: float = 0.6
     biaffine_fusion_mode: str = "linear_prob"
+    fuse_alpha_init: float = 0.0
+    fuse_alpha_lr_mult: float = 1.0
     use_response_gate: bool = False
     response_gate_weight: float = 0.25
     response_lse_tau: float = 2.0
+    resp_lse_length_norm: bool = False
+    detach_resp_lse: bool = False
     use_cf_loss: bool = False
     cf_weight: float = 0.2
     cf_margin: float = 0.4
@@ -273,6 +277,23 @@ class BoundedBiaffineHead(nn.Module):
             tok_max = torch.maximum(tok_max, pooled)
         return tok_max
 
+    @staticmethod
+    def max_pool_logits_to_tokens(span_logits: torch.Tensor, span_mask: torch.Tensor) -> torch.Tensor:
+        """Convert (B, T_A, W) span logits into per-token max covering span logit (B, T_A)."""
+        bsz, t_a, max_w = span_logits.shape
+        masked = span_logits.float().masked_fill(~span_mask.bool(), -20.0)
+        tok_max = torch.full((bsz, t_a), -20.0, device=span_logits.device, dtype=torch.float32)
+        w = min(max_w, t_a)
+        for k in range(w):
+            l_k = masked[:, : t_a - k, k]
+            if k == 0:
+                pooled = l_k
+            else:
+                padded = F.pad(l_k, (k, k), value=-20.0)
+                pooled = F.max_pool1d(padded.unsqueeze(1), kernel_size=k + 1, stride=1).squeeze(1)
+            tok_max = torch.maximum(tok_max, pooled)
+        return tok_max
+
 
 class CrossSpanMMBERT(nn.Module):
     """Single-module encoder unifying Cross-Verification, Word-Aware Adapter, Biaffine & Gate."""
@@ -327,11 +348,13 @@ class CrossSpanMMBERT(nn.Module):
             else None
         )
 
-        # Adaptive residual fusion gate (initialized alpha=0 so fused_logits == tok_logits at step 0)
-        self.use_adaptive_fusion = bool(cfg.use_biaffine and cfg.biaffine_fusion_mode == "adaptive_residual")
+        # Adaptive residual / logit fusion gate
+        self.use_adaptive_fusion = bool(
+            cfg.use_biaffine and cfg.biaffine_fusion_mode in ("adaptive_residual", "adaptive_logit")
+        )
         if self.use_adaptive_fusion:
             self.fuse_gate = nn.Linear(hidden_size, 1)
-            self.fuse_alpha = nn.Parameter(torch.tensor(0.0))
+            self.fuse_alpha = nn.Parameter(torch.tensor(float(cfg.fuse_alpha_init)))
             self.fuse_span_offset = nn.Parameter(torch.tensor(float(cfg.biaffine_bias_init)))
         else:
             self.fuse_gate = None
@@ -409,8 +432,17 @@ class CrossSpanMMBERT(nn.Module):
             hs = out.hidden_states
             n_hs = len(hs)
             idx = [max(1, n_hs - 7), max(1, n_hs - 4), n_hs - 1]
-            w = torch.softmax(self.layer_mix_logits.float(), dim=0).to(hs[-1].dtype)
-            seq_h = w[0] * hs[idx[0]] + w[1] * hs[idx[1]] + w[2] * hs[idx[2]]
+            norm_fn = getattr(self.backbone, "final_norm", None)
+            w = torch.softmax(self.layer_mix_logits.float(), dim=0).to(out.last_hidden_state.dtype)
+            normed = []
+            for k, layer_i in enumerate(idx):
+                if k == len(idx) - 1:
+                    normed.append(out.last_hidden_state)
+                elif norm_fn is not None:
+                    normed.append(norm_fn(hs[layer_i]))
+                else:
+                    normed.append(F.layer_norm(hs[layer_i], (hs[layer_i].shape[-1],)))
+            seq_h = w[0] * normed[0] + w[1] * normed[1] + w[2] * normed[2]
             layer_mix_weights = w.detach().float()
         else:
             seq_h = out.last_hidden_state  # (B, L, d)
@@ -456,9 +488,30 @@ class CrossSpanMMBERT(nn.Module):
             span_logits, span_mask = self.biaffine(h_drop, ans_gather_mask)
             result["span_logits"] = span_logits
             result["span_mask"] = span_mask
-            with torch.no_grad():
-                span_tok_probs = BoundedBiaffineHead.max_pool_to_tokens(span_logits.detach(), span_mask)
-            if self.use_adaptive_fusion and self.fuse_gate is not None and self.fuse_alpha is not None and self.fuse_span_offset is not None:
+            if (
+                self.cfg.biaffine_fusion_mode == "adaptive_logit"
+                and self.fuse_gate is not None
+                and self.fuse_alpha is not None
+                and self.fuse_span_offset is not None
+            ):
+                with torch.no_grad():
+                    span_tok_logits = BoundedBiaffineHead.max_pool_logits_to_tokens(span_logits.detach(), span_mask)
+                g_t = torch.sigmoid(self.fuse_gate(h_drop).squeeze(-1).float())
+                span_delta = torch.tanh((span_tok_logits - self.fuse_span_offset.float()) / 3.0) * 3.0
+                warmup_scale = float(biaffine_warmup_scale) if self.training else 1.0
+                alpha_eff = torch.tanh(self.fuse_alpha.float())
+                fused_logits = tok_logits.float() + warmup_scale * alpha_eff * g_t * span_delta
+                result["fused_logits"] = fused_logits
+                result["fused_probs"] = torch.sigmoid(fused_logits.detach())
+                result["fuse_alpha"] = alpha_eff.detach().float()
+            elif (
+                self.use_adaptive_fusion
+                and self.fuse_gate is not None
+                and self.fuse_alpha is not None
+                and self.fuse_span_offset is not None
+            ):
+                with torch.no_grad():
+                    span_tok_probs = BoundedBiaffineHead.max_pool_to_tokens(span_logits.detach(), span_mask)
                 g_t = torch.sigmoid(self.fuse_gate(h_drop).squeeze(-1).float())
                 span_prior = torch.sigmoid(self.fuse_span_offset.float())
                 fused_logits = tok_logits.float() + self.fuse_alpha.float() * g_t * (span_tok_probs - span_prior)
@@ -466,14 +519,20 @@ class CrossSpanMMBERT(nn.Module):
                 result["fused_probs"] = torch.sigmoid(fused_logits.detach())
                 result["fuse_alpha"] = self.fuse_alpha.detach().float()
             else:
+                with torch.no_grad():
+                    span_tok_probs = BoundedBiaffineHead.max_pool_to_tokens(span_logits.detach(), span_mask)
                 lam = float(self.cfg.biaffine_fuse_lambda)
                 result["fused_probs"] = lam * tok_probs + (1.0 - lam) * span_tok_probs
 
         resp_logits = None
         if self.resp_proj is not None:
             tau = float(self.cfg.response_lse_tau)
-            masked_z = tok_logits.float().masked_fill(~ans_gather_mask.bool(), -1e4)
+            z_for_lse = tok_logits.detach().float() if self.cfg.detach_resp_lse else tok_logits.float()
+            masked_z = z_for_lse.masked_fill(~ans_gather_mask.bool(), -1e4)
             lse_pool = torch.logsumexp(tau * masked_z, dim=-1) / tau
+            if self.cfg.resp_lse_length_norm:
+                valid_lens = ans_gather_mask.float().sum(dim=-1).clamp(min=1.0)
+                lse_pool = lse_pool - torch.log(valid_lens) / tau
             am = ans_gather_mask.float().unsqueeze(-1)
             h_mean = (h_ans * am).sum(dim=1) / am.sum(dim=1).clamp(min=1.0)
             resp_logits = lse_pool + self.resp_proj(h_mean).squeeze(-1).float()

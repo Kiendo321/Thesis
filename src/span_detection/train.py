@@ -44,15 +44,26 @@ def build_optimizer_param_groups(
     lr_head: float,
     weight_decay: float,
     layer_lr_decay: float = 1.0,
+    fuse_alpha_lr_mult: float = 1.0,
 ) -> list[dict[str, Any]]:
-    """Build AdamW parameter groups with optional layer-wise LR decay (LLRD)."""
-    no_decay = ("bias", "LayerNorm.weight", "LayerNorm.bias", "norm.weight", "layer_scale")
+    """Build AdamW parameter groups with optional layer-wise LR decay (LLRD) and gate LR multiplier."""
+    no_decay = (
+        "bias",
+        "LayerNorm.weight",
+        "LayerNorm.bias",
+        "norm.weight",
+        "layer_scale",
+        "fuse_alpha",
+        "fuse_span_offset",
+        "layer_mix_logits",
+    )
 
     def _wd(name: str) -> float:
         return 0.0 if any(nd in name for nd in no_decay) else weight_decay
 
     head_decay: list[torch.nn.Parameter] = []
     head_nodecay: list[torch.nn.Parameter] = []
+    fuse_gate_params: list[torch.nn.Parameter] = []
     backbone_named: list[tuple[str, torch.nn.Parameter]] = []
 
     for name, param in model.named_parameters():
@@ -60,6 +71,8 @@ def build_optimizer_param_groups(
             continue
         if name.startswith("backbone."):
             backbone_named.append((name, param))
+        elif fuse_alpha_lr_mult != 1.0 and name in ("fuse_alpha", "fuse_span_offset"):
+            fuse_gate_params.append(param)
         else:
             if _wd(name) == 0.0:
                 head_nodecay.append(param)
@@ -71,6 +84,8 @@ def build_optimizer_param_groups(
         groups.append({"params": head_decay, "lr": lr_head, "weight_decay": weight_decay})
     if head_nodecay:
         groups.append({"params": head_nodecay, "lr": lr_head, "weight_decay": 0.0})
+    if fuse_gate_params:
+        groups.append({"params": fuse_gate_params, "lr": lr_head * fuse_alpha_lr_mult, "weight_decay": 0.0})
 
     if layer_lr_decay >= 1.0 or not backbone_named:
         bb_decay = [p for n, p in backbone_named if _wd(n) > 0.0]
@@ -326,9 +341,13 @@ def main() -> None:
         biaffine_bias_init=float(raw_cfg.get("biaffine_bias_init", -5.0)),
         biaffine_fuse_lambda=float(raw_cfg.get("biaffine_fuse_lambda", 0.6)),
         biaffine_fusion_mode=str(raw_cfg.get("biaffine_fusion_mode", "linear_prob")),
+        fuse_alpha_init=float(raw_cfg.get("fuse_alpha_init", 0.0)),
+        fuse_alpha_lr_mult=float(raw_cfg.get("fuse_alpha_lr_mult", 1.0)),
         use_response_gate=bool(raw_cfg.get("use_response_gate", False)),
         response_gate_weight=float(raw_cfg.get("response_gate_weight", 0.25)),
         response_lse_tau=float(raw_cfg.get("response_lse_tau", 2.0)),
+        resp_lse_length_norm=bool(raw_cfg.get("resp_lse_length_norm", False)),
+        detach_resp_lse=bool(raw_cfg.get("detach_resp_lse", False)),
         use_cf_loss=bool(raw_cfg.get("use_cf_loss", False)),
         cf_weight=float(raw_cfg.get("cf_weight", 0.2)),
         cf_margin=float(raw_cfg.get("cf_margin", 0.4)),
@@ -369,6 +388,7 @@ def main() -> None:
         lr_head=lr_head,
         weight_decay=weight_decay,
         layer_lr_decay=layer_lr_decay,
+        fuse_alpha_lr_mult=cfg.fuse_alpha_lr_mult,
     )
     optimizer = torch.optim.AdamW(param_groups, foreach=False)
 
