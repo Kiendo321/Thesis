@@ -116,39 +116,41 @@ def extract_bundle() -> None:
 
 
 def ensure_packages() -> None:
-    need_install = False
-    try:
-        import transformers
-        from packaging import version
-        v = version.parse(transformers.__version__)
-        if not (version.parse("4.48.0") <= v < version.parse("5.0.0")):
-            need_install = True
-            log(f"transformers={{transformers.__version__}} outside [4.48, 5.0) -> reinstalling")
-        else:
-            log(f"transformers={{transformers.__version__}} OK")
-    except Exception as exc:
-        need_install = True
-        log(f"transformers check failed ({{exc}}) -> installing")
-
+    import importlib.metadata as im
     pkgs = []
-    if need_install:
+    need_tf = False
+    try:
+        tf_ver = im.version("transformers")
+        parts = [int(x) for x in tf_ver.split(".")[:2] if x.isdigit()]
+        major = parts[0] if len(parts) >= 1 else 0
+        minor = parts[1] if len(parts) >= 2 else 0
+        if not ((major == 4 and minor >= 48) or (4 < major < 5)):
+            need_tf = True
+            log(f"transformers={{tf_ver}} outside [4.48, 5.0) -> reinstalling")
+        else:
+            log(f"transformers={{tf_ver}} OK (checked via metadata)")
+    except Exception as exc:
+        need_tf = True
+        log(f"transformers metadata check failed ({{exc}}) -> installing")
+
+    if need_tf:
         pkgs.append("transformers>=4.48.0,<5.0.0")
-    for mod, pkg in [
-        ("yaml", "pyyaml"),
+    for dist_name, spec in [
+        ("PyYAML", "pyyaml"),
         ("datasets", "datasets>=3.0.0"),
         ("accelerate", "accelerate>=1.0.0"),
         ("safetensors", "safetensors"),
-        ("sklearn", "scikit-learn"),
+        ("scikit-learn", "scikit-learn"),
         ("scipy", "scipy"),
         ("pyarrow", "pyarrow"),
     ]:
         try:
-            __import__(mod)
+            im.version(dist_name)
         except Exception:
-            pkgs.append(pkg)
+            pkgs.append(spec)
 
     if pkgs:
-        log(f"Installing missing/pinned packages: {{pkgs}}")
+        log(f"Installing missing/pinned packages (no pre-import): {{pkgs}}")
         subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 
 
@@ -156,14 +158,17 @@ def detect_gpu() -> dict:
     import torch
     n_gpu = torch.cuda.device_count()
     name = torch.cuda.get_device_name(0) if n_gpu > 0 else "CPU"
-    bf16_ok = bool(n_gpu > 0 and torch.cuda.is_bf16_supported())
+    cap = torch.cuda.get_device_capability(0) if n_gpu > 0 else (0, 0)
+    bf16_native = bool(n_gpu > 0 and cap[0] >= 8 and torch.cuda.is_bf16_supported())
     vram_gb = (torch.cuda.get_device_properties(0).total_memory / 1e9) if n_gpu > 0 else 0.0
     disk = shutil.disk_usage("/tmp")
     info = {{
         "n_gpu": n_gpu,
         "gpu_name": name,
+        "capability": list(cap),
         "vram_gb": round(vram_gb, 2),
-        "bf16_supported": bf16_ok,
+        "bf16_native": bf16_native,
+        "amp_mode": "bf16" if bf16_native else ("fp16" if n_gpu > 0 else "fp32"),
         "tmp_free_gb": round(disk.free / 1e9, 1),
         "torch": torch.__version__,
     }}
@@ -194,12 +199,22 @@ def prepare_data() -> None:
 
 
 def prefetch_backbone(backbone_name: str = "jhu-clsp/mmBERT-base") -> None:
-    """Populate /tmp/hf_cache once before spawning parallel dual-T4 workers."""
-    log(f"Prefetching tokenizer & model weights for {{backbone_name}}...")
-    from transformers import AutoModel, AutoTokenizer
-    AutoTokenizer.from_pretrained(backbone_name, use_fast=True)
-    AutoModel.from_pretrained(backbone_name, attn_implementation="sdpa")
-    log(f"Backbone {{backbone_name}} cached cleanly.")
+    """Populate /tmp/hf_cache in a fresh subprocess so downgraded transformers 4.x loads cleanly."""
+    log(f"Prefetching tokenizer & model weights for {{backbone_name}} (fresh subprocess)...")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = str(WORK_DIR)
+    code = (
+        "import transformers; "
+        "v = transformers.__version__; "
+        "print('SUBPROC transformers=' + v, flush=True); "
+        "assert int(v.split('.')[0]) < 5, 'Unexpected transformers ' + v; "
+        "from transformers import AutoModel, AutoTokenizer; "
+        "AutoTokenizer.from_pretrained('" + backbone_name + "', use_fast=True); "
+        "AutoModel.from_pretrained('" + backbone_name + "', attn_implementation='sdpa'); "
+        "print('PREFETCH_OK', flush=True)"
+    )
+    res = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, check=True)
+    log(f"Prefetch output: {{res.stdout.strip().replace(chr(10), ' | ')}}")
 
 
 def _primary_metric_from_json(path: Path, dataset: str) -> float:
@@ -277,10 +292,29 @@ def run_one_job(job: dict, gpu_id: int | None, default_bs: int, default_ga: int)
         env["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
 
     t0 = time.time()
-    log(f"START [wave={{job.get('wave', 1)}} gpu={{gpu_id}}] {{tag}}: cfg={{job['config']}} mode={{job.get('mode', 'pilot')}}")
+    eff_bs = int(job.get("batch_size", default_bs))
+    log(f"START [wave={{job.get('wave', 1)}} gpu={{gpu_id}}] {{tag}}: cfg={{job['config']}} mode={{job.get('mode', 'pilot')}} bs={{eff_bs}}")
     log_file = RESULTS_DIR / f"{{tag}}.log"
     with log_file.open("w", encoding="utf-8") as lf:
         proc = subprocess.run(cmd, cwd=str(WORK_DIR), env=env, stdout=lf, stderr=subprocess.STDOUT)
+    if proc.returncode != 0 and eff_bs > 2:
+        err_txt = log_file.read_text(encoding="utf-8", errors="ignore").lower()
+        if "out of memory" in err_txt or "cuda oom" in err_txt:
+            log(f"OOM detected on {{tag}} (bs={{eff_bs}}) -> retrying once with bs=2, grad_accum=8")
+            retry_cmd = []
+            skip_next = False
+            for tok in cmd:
+                if skip_next:
+                    skip_next = False
+                    continue
+                if tok in ("--batch_size", "--grad_accum"):
+                    skip_next = True
+                    continue
+                retry_cmd.append(tok)
+            retry_cmd += ["--batch_size", "2", "--grad_accum", "8"]
+            with log_file.open("a", encoding="utf-8") as lf:
+                lf.write("\\n=== OOM RETRY bs=2 ga=8 ===\\n")
+                proc = subprocess.run(retry_cmd, cwd=str(WORK_DIR), env=env, stdout=lf, stderr=subprocess.STDOUT)
     dt = round(time.time() - t0, 1)
 
     summary = {{
@@ -470,8 +504,10 @@ def _status_str(ref: str, owner: str, slug: str) -> tuple[str, str]:
 
 
 def _print_live_log_tail(ref: str, n_lines: int = 6) -> None:
-    rc, out = _run_cli(["uv", "run", "kaggle", "kernels", "logs", ref], timeout=45)
-    if rc == 0 and out.strip():
+    rc, out = _run_cli(["timeout", "8", "uv", "run", "kaggle", "kernels", "logs", ref, "-f"], timeout=20)
+    if not out.strip() or "log is empty" in out.lower():
+        rc, out = _run_cli(["uv", "run", "kaggle", "kernels", "logs", ref], timeout=45)
+    if out.strip():
         lines = [ln for ln in out.splitlines() if ln.strip()]
         tail = lines[-n_lines:]
         for ln in tail:

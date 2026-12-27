@@ -290,7 +290,11 @@ def main() -> None:
 
     set_seed(seed)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    use_bf16 = device.type == "cuda" and torch.cuda.is_bf16_supported()
+    use_bf16 = (
+        device.type == "cuda"
+        and torch.cuda.get_device_capability(device)[0] >= 8
+        and torch.cuda.is_bf16_supported()
+    )
     use_fp16 = device.type == "cuda" and not use_bf16
     amp_dtype = torch.bfloat16 if use_bf16 else (torch.float16 if use_fp16 else None)
     scaler = torch.amp.GradScaler("cuda", enabled=use_fp16)

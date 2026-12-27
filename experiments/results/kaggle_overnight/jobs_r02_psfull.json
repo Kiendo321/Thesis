@@ -1,0 +1,38 @@
+[
+  {
+    "wave": 1,
+    "tag": "r02_psiloqa_full_a0",
+    "dataset": "psiloqa",
+    "mode": "full",
+    "config": "experiments/configs/span_a0_baseline.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r02_psiloqa_full_a1_v2",
+    "dataset": "psiloqa",
+    "mode": "full",
+    "config": "experiments/configs/span_a1_soft_iou.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 2,
+    "tag": "r02_psiloqa_full_a3_v3",
+    "dataset": "psiloqa",
+    "mode": "full",
+    "config": "experiments/configs/span_a3_v3_adaptive.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 2,
+    "tag": "r02_psiloqa_full_a4_v4_calib",
+    "dataset": "psiloqa",
+    "mode": "full",
+    "config": "experiments/configs/span_a4_v4_calibrated.yaml",
+    "epochs": 3,
+    "seed": 42
+  }
+]

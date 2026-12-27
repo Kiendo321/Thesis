@@ -59,10 +59,11 @@
 - **Phát hiện 1 (19:02Z):** `NvidiaL4` không khả dụng trên tài khoản Kaggle miễn phí (`P100` đã ngừng từ 09/2026); 9 lần thử đầu trên `NvidiaL4` đều kẹt `QUEUED`. Đã đối chiếu metadata kernel GPU cũ của tài khoản (`machineShape: "NvidiaTeslaT4"`).
 - **Phát hiện 2 (19:08Z & 19:16Z — Sliding-window HTTP 429):** Sau 13 lần `SaveKernel` trong 16 phút (`19:08:38Z`), Kaggle trả `429 Too Many Requests`. Sau `6.5` phút cooldown (`19:15:15Z`), `attempt 1` (`NvidiaTeslaT4/script`) thành công (`rc=0`), kẹt `QUEUED` `50s`, xóa, đợi `30s`, và `attempt 2` (`19:16:46Z`) **lập tức bị `429` trở lại** — chứng tỏ cửa sổ rate-limit trượt của `SaveKernel` đang đầy và việc xóa ở `50s` làm mất vị trí FIFO lẫn mất lượt `SaveKernel`.
 - **Phát hiện 3 (20:16Z — Xác nhận chính thức từ Kaggle Staff `product-feedback/766456`):** Cả `nb-r1` (`25.8` phút hold) lẫn `nb-r2` (`25.8` phút hold) đều `QUEUED` không lỗi (`quota 30.00h/30.00h` còn nguyên). Bài đăng chính thức của Kaggle Staff (12/2026) xác nhận nhu cầu GPU miễn phí `T4 x2` tăng gấp đôi, tạo hàng đợi FIFO thực 1.000–2.000+ người; **xóa session đang `QUEUED` làm mất vị trí FIFO**.
-- **Chiến lược Dual-Slot + CPU Song song:**
-  - **Slot #1 (`crossspan-hc-mega1-nb-r2`):** Giữ nguyên liên tục từ `19:50:14Z` để bảo toàn thứ tự FIFO (chỉ poll HTTPS GET, `0` lệnh `SaveKernel`).
-  - **Slot #2 (`lotto` qua `kaggle_dual_wait.py`):** Đẩy tối đa `1` lần thử `50s` mỗi cửa sổ `420s` (~8 lần/giờ, luân phiên `script`/`notebook`); slot nào vào `RUNNING` trước sẽ tự xóa slot còn lại.
-  - Đã nâng cấp [`notebooks/CrossSpan_mmBERT_Colab_Full.ipynb`](../notebooks/CrossSpan_mmBERT_Colab_Full.ipynb) đầy đủ cấu hình `v3/v4` + `--save_dev_preds` + `analyze_round.py --cv` + `significance.py` sẵn sàng chạy ngay trên **Colab Pro L4/A100** (không hàng đợi).
+- **Phát hiện 4 (21:11Z — ĐÃ CẤP `2× Tesla T4` thật sau `81.6` phút FIFO! + Sửa 2 lỗi runtime):**
+  - `crossspan-hc-mega1-nb-r2` vào `RUNNING` lúc `21:11:51Z` trên **`2× Tesla T4 (15.64 GB VRAM, 2.68 TB /tmp, torch 2.11.0+cu130)`**, chỉ tốn `0.02h` quota (`29.98h` còn lại).
+  - **Lỗi #1 (đã sửa):** `ensure_packages()` import trực tiếp `transformers=5.20.2` vào `sys.modules` trước khi hạ xuống `4.x`, khiến `prefetch_backbone()` cùng process lỗi `ValueError: Offending backend: keras_nlp`. Đã đổi sang kiểm tra version qua `importlib.metadata.version(...)` (0 import) và chạy `prefetch_backbone()` trong **subprocess Python sạch** xác minh `<5.0.0`.
+  - **Lỗi #2 (tối ưu tốc độ 3–4×):** `torch 2.11` báo `is_bf16_supported() == True` trên T4 (`sm_75`) qua giả lập phần mềm chậm. Đã chặn `use_bf16` theo `get_device_capability()[0] >= 8` để T4 dùng Tensor-Core `FP16 + GradScaler`.
+  - **Chiến lược Dual-FIFO song song:** Xếp hàng đồng thời **Slot #1 `mega1-v2`** (`18` jobs: Wave 1+2 pilots gồm `EXP-112 L_max=48` + Wave 3 Full `RAGTruth 13,584`) và **Slot #2 `mega2-ps`** (`4` jobs Full `PsiloQA 63,792`: `A0`, `A1 v2`, `A3 v3`, `A4 v4 Calib L48`), chỉ tốn `0` lệnh `SaveKernel` khi theo dõi.
 
 ---
 
