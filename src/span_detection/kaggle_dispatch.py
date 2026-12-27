@@ -188,6 +188,15 @@ def prepare_data() -> None:
     log("Data ready.")
 
 
+def prefetch_backbone(backbone_name: str = "jhu-clsp/mmBERT-base") -> None:
+    """Populate /tmp/hf_cache once before spawning parallel dual-T4 workers."""
+    log(f"Prefetching tokenizer & model weights for {{backbone_name}}...")
+    from transformers import AutoModel, AutoTokenizer
+    AutoTokenizer.from_pretrained(backbone_name, use_fast=True)
+    AutoModel.from_pretrained(backbone_name, attn_implementation="sdpa")
+    log(f"Backbone {{backbone_name}} cached cleanly.")
+
+
 def run_one_job(job: dict, gpu_id: int | None, default_bs: int, default_ga: int) -> dict:
     tag = job["tag"]
     out_json = RESULTS_DIR / f"{{tag}}.json"
@@ -262,6 +271,7 @@ def main() -> None:
     ensure_packages()
     hw = detect_gpu()
     prepare_data()
+    prefetch_backbone()
 
     is_t4 = "T4" in hw["gpu_name"].upper()
     default_bs = 4 if is_t4 else 8
@@ -349,17 +359,18 @@ def _delete_kernel(ref: str) -> None:
 
 
 def _status_str(ref: str, owner: str, slug: str) -> tuple[str, str]:
-    rc, out = _run_cli(["uv", "run", "kaggle", "kernels", "status", ref], timeout=45)
     raw = _fetch_raw_status(owner, slug)
-    fail_msg = str(raw.get("failureMessage") or "")
     status = str(raw.get("status") or "")
-    if not status:
-        low = out.lower()
-        for tok in ("running", "queued", "complete", "error", "cancelacknowledged", "cancelled"):
-            if tok in low:
-                status = tok
-                break
-    return status.upper(), (fail_msg or out)
+    fail_msg = str(raw.get("failureMessage") or "")
+    if status:
+        return status.upper(), fail_msg
+    rc, out = _run_cli(["uv", "run", "kaggle", "kernels", "status", ref], timeout=45)
+    low = out.lower()
+    for tok in ("running", "queued", "complete", "error", "cancelacknowledged", "cancelled"):
+        if tok in low:
+            status = tok
+            break
+    return status.upper(), out
 
 
 def _monitor_and_pull(
@@ -423,10 +434,10 @@ def dispatch_and_monitor(
     queue_wait_sec: int = 50,
     poll_interval_sec: int = 5,
     run_poll_sec: int = 30,
-    max_attempts: int = 6,
+    max_attempts: int = 8,
     attempt_offset: int = 0,
     monitor_max_sec: int = 420,
-    timeout_sec: int = 21600,
+    timeout_sec: int | None = None,
     owner: str = DEFAULT_OWNER,
 ) -> int:
     import signal
@@ -443,12 +454,8 @@ def dispatch_and_monitor(
     (job_dir / "run_kaggle.py").write_text(script_text, encoding="utf-8")
 
     base = _sanitize_slug(slug_base)
-    # On auto: try NvidiaTeslaT4 twice for every NvidiaL4 since T4 x2 runs 2 jobs in parallel & queues faster
-    acc_cycle = (
-        ["NvidiaTeslaT4", "NvidiaTeslaT4", "NvidiaL4"]
-        if accelerator == "auto"
-        else [accelerator]
-    )
+    # Standard Kaggle GPU accounts run NvidiaTeslaT4 (T4 x2); avoid wasting attempts on NvidiaL4
+    acc_cycle = ["NvidiaTeslaT4"] if accelerator == "auto" else [accelerator]
 
     queued_ref: dict[str, str | None] = {"ref": None}
 
@@ -492,8 +499,9 @@ def dispatch_and_monitor(
             "uv", "run", "kaggle", "kernels", "push",
             "-p", str(job_dir),
             "--accelerator", acc,
-            "-t", str(timeout_sec),
         ]
+        if timeout_sec is not None:
+            push_cmd += ["-t", str(timeout_sec)]
         rc, out = _run_cli(push_cmd, timeout=90)
         print(f"[attempt {attempt} ({local_idx}/{max_attempts})] push {ref} ({acc}) -> rc={rc}: {out[:200]}", flush=True)
 
@@ -506,12 +514,13 @@ def dispatch_and_monitor(
 
         queued_ref["ref"] = ref
         entered_running = False
-        elapsed = 0
-        while elapsed < queue_wait_sec:
-            time.sleep(poll_interval_sec)
-            elapsed += poll_interval_sec
+        t_push = time.monotonic()
+        while (time.monotonic() - t_push) < queue_wait_sec:
+            remaining = queue_wait_sec - (time.monotonic() - t_push)
+            time.sleep(max(0.5, min(poll_interval_sec, remaining)))
+            elapsed = time.monotonic() - t_push
             st, msg = _status_str(ref, owner, slug)
-            print(f"  [queue {elapsed:02d}/{queue_wait_sec}s] {ref} ({acc}): {st}", flush=True)
+            print(f"  [queue {elapsed:04.1f}/{queue_wait_sec}s] {ref} ({acc}): {st}", flush=True)
             if _is_quota_error(msg):
                 print(f"[QUOTA_EXHAUSTED] detected in status: {msg}", flush=True)
                 _delete_kernel(ref)
@@ -536,7 +545,7 @@ def dispatch_and_monitor(
         _delete_kernel(ref)
         queued_ref["ref"] = None
         if local_idx < max_attempts:
-            time.sleep(4)
+            time.sleep(2)
 
     if active_ref is None or active_slug is None:
         print(f"[NOT_ACQUIRED] No RUNNING GPU in batch (offset={attempt_offset}, attempts={max_attempts}).", flush=True)
@@ -566,10 +575,10 @@ def main() -> None:
     parser.add_argument("--out_dir", type=str, required=True, help="Local directory for JSON/JSONL outputs")
     parser.add_argument("--accelerator", type=str, default="auto", choices=["auto", "NvidiaL4", "NvidiaTeslaT4"])
     parser.add_argument("--queue_wait", type=int, default=50)
-    parser.add_argument("--max_attempts", type=int, default=6)
+    parser.add_argument("--max_attempts", type=int, default=8)
     parser.add_argument("--attempt_offset", type=int, default=0)
     parser.add_argument("--monitor_max_sec", type=int, default=420)
-    parser.add_argument("--timeout", type=int, default=21600)
+    parser.add_argument("--timeout", type=int, default=None)
     parser.add_argument("--resume_ref", type=str, default=None, help="Resume monitoring/downloading an existing kernel ref")
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
