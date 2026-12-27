@@ -57,8 +57,8 @@
 
 - Đã xác minh trên Kaggle CLI `2.2.6` (tài khoản `kingstar123`, quota GPU **`30.00h / 30.00h` còn nguyên**): `kaggle kernels delete -y <slug>` hoạt động tốt ngay khi kernel ở trạng thái `QUEUED`.
 - **Phát hiện 1 (19:02Z):** `NvidiaL4` không khả dụng trên tài khoản Kaggle miễn phí (`P100` đã ngừng từ 09/2026); 9 lần thử đầu trên `NvidiaL4` đều kẹt `QUEUED`. Đã đối chiếu metadata kernel GPU cũ của tài khoản (`machineShape: "NvidiaTeslaT4"`).
-- **Phát hiện 2 (19:08Z — HTTP 429):** Sau 13 lần `SaveKernel` dồn dập trong 16 phút, Kaggle trả `429 Too Many Requests` trên `SaveKernel`. Khắc phục:
-  - Dừng cooldown tối thiểu `6 phút` (đến sau `19:15:00Z`), không bao giờ retry dồn dập khi gặp `429` (exit code `4` dừng sạch).
-  - Giữ quy tắc chờ **`50s`** mỗi lần thử nhưng thêm **`30s` nghỉ sau delete** (`post_delete_wait=30`) và dùng HTTPS status API trực tiếp (`~0.3s`).
-  - Đổi `auto` sang `["NvidiaTeslaT4", None]` (T4 x2, chạy 2 worker song song) + thêm `prefetch_backbone()` tải trước `mmBERT-base` tránh race condition trên dual-T4.
-  - Gộp **3 wave** vào 1 session (`mega1`, `14` jobs): Wave 1 (`6` pilot v3) → Wave 2 (`4` pilot `MSD 5x` + `IntraWordConsistencyLoss 0.15` + `LLRD 0.90`, **+0 tham số**) → Wave 3 (`4` Full `RAGTruth 13,584`: `A0`, `A1 v2`, và tự động chọn top-2 pilot v3 thắng cuộc).
+- **Phát hiện 2 (19:08Z & 19:16Z — Sliding-window HTTP 429):** Sau 13 lần `SaveKernel` trong 16 phút (`19:08:38Z`), Kaggle trả `429 Too Many Requests`. Sau `6.5` phút cooldown (`19:15:15Z`), `attempt 1` (`NvidiaTeslaT4/script`) thành công (`rc=0`), kẹt `QUEUED` `50s`, xóa, đợi `30s`, và `attempt 2` (`19:16:46Z`) **lập tức bị `429` trở lại** — chứng tỏ cửa sổ rate-limit trượt của `SaveKernel` đang đầy và việc xóa ở `50s` làm mất vị trí FIFO lẫn mất lượt `SaveKernel`.
+- **Chiến lược mới (Patient Hold + Notebook Mode):**
+  - Chờ cooldown đến `19:23:00Z`, thêm cờ `--hold_queued` (không xóa kernel khi còn `QUEUED`; giữ chỗ trong hàng đợi và poll HTTPS GET mỗi `20s`, **0 lệnh `SaveKernel` phát sinh**).
+  - Chuyển `mega1` sang `kernel_type: "notebook"` trên `NvidiaTeslaT4` (T4 x2, chạy 2 worker song song, `prefetch_backbone()` tải trước `mmBERT-base`).
+  - Gộp **3 wave (`16` jobs)** vào 1 session duy nhất: Wave 1 (`6` pilot v3) → Wave 2 (`6` pilot `MSD 5x` + `IntraWordConsistencyLoss 0.15` + `LLRD 0.90` + **`Top-K LayerMix +3 params`**) → Wave 3 (`4` Full `RAGTruth 13,584`: `A0`, `A1 v2`, và tự động chọn top-2 pilot v3 thắng cuộc).

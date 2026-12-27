@@ -428,3 +428,32 @@ def test_intra_word_consistency_and_msd():
     assert all((p.grad is None) or torch.isfinite(p.grad).all() for p in m_msd.parameters())
 
 
+def test_layer_mix_forward_backward():
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256, pad_token_id=0, cls_token_id=1, sep_token_id=2,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+        num_attention_heads=4, max_position_embeddings=64,
+    )
+    cfg_off = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, use_layer_mix=False)
+    cfg_on = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, use_layer_mix=True)
+    m_off = CrossSpanMMBERT(cfg_off, dummy_backbone_config=dummy_cfg)
+    m_on = CrossSpanMMBERT(cfg_on, dummy_backbone_config=dummy_cfg)
+    assert m_on.count_parameters()["added"] - m_off.count_parameters()["added"] == 3
+
+    bsz, seq_len, t_a = 2, 24, 8
+    out = m_on(
+        input_ids=torch.randint(0, 256, (bsz, seq_len)),
+        attention_mask=torch.ones(bsz, seq_len, dtype=torch.long),
+        role_ids=torch.cat([torch.zeros(bsz, 10, dtype=torch.long), torch.ones(bsz, 4, dtype=torch.long), torch.full((bsz, 10), 2, dtype=torch.long)], dim=1),
+        ans_gather_idx=torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a),
+        ans_gather_mask=torch.ones(bsz, t_a, dtype=torch.bool),
+        token_labels=torch.zeros(bsz, t_a),
+    )
+    assert "layer_mix_weights" in out
+    assert pytest.approx(float(out["layer_mix_weights"].sum().item()), abs=1e-5) == 1.0
+    assert torch.isfinite(out["loss"])
+    out["loss"].backward()
+    assert m_on.layer_mix_logits is not None and m_on.layer_mix_logits.grad is not None
+    assert torch.isfinite(m_on.layer_mix_logits.grad).all()
+
+

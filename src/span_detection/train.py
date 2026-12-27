@@ -330,6 +330,7 @@ def main() -> None:
         cf_margin=float(raw_cfg.get("cf_margin", 0.4)),
         word_cons_weight=float(raw_cfg.get("word_cons_weight", 0.0)),
         msd_samples=int(raw_cfg.get("msd_samples", 1)),
+        use_layer_mix=bool(raw_cfg.get("use_layer_mix", False)),
         head_dropout=float(raw_cfg.get("head_dropout", 0.1)),
         max_answer_len=max_answer_len,
     )

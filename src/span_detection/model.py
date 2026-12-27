@@ -63,6 +63,7 @@ class CrossSpanConfig:
     cf_margin: float = 0.4
     word_cons_weight: float = 0.0
     msd_samples: int = 1
+    use_layer_mix: bool = False
     head_dropout: float = 0.1
     max_answer_len: int = 512
 
@@ -351,6 +352,9 @@ class CrossSpanMMBERT(nn.Module):
         self.resp_loss_fn = ResponseGateBCELoss() if cfg.use_response_gate else None
         self.cf_loss_fn = CounterfactualContextSwapLoss(margin=cfg.cf_margin) if cfg.use_cf_loss else None
         self.word_cons_loss_fn = IntraWordConsistencyLoss() if cfg.word_cons_weight > 0.0 else None
+        self.layer_mix_logits = (
+            nn.Parameter(torch.tensor([-2.0, -1.0, 2.0])) if cfg.use_layer_mix else None
+        )
 
     def enable_gradient_checkpointing(self) -> None:
         if hasattr(self.backbone, "gradient_checkpointing_enable"):
@@ -388,11 +392,28 @@ class CrossSpanMMBERT(nn.Module):
             inputs_embeds = self.backbone.embeddings(input_ids=input_ids)
             r_ids = role_ids.clamp(0, 3)
             inputs_embeds = inputs_embeds + self.role_emb(r_ids).to(inputs_embeds.dtype)
-            out = self.backbone(inputs_embeds=inputs_embeds, attention_mask=attention_mask)
+            out = self.backbone(
+                inputs_embeds=inputs_embeds,
+                attention_mask=attention_mask,
+                output_hidden_states=self.cfg.use_layer_mix,
+            )
         else:
-            out = self.backbone(input_ids=input_ids, attention_mask=attention_mask)
+            out = self.backbone(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                output_hidden_states=self.cfg.use_layer_mix,
+            )
 
-        seq_h = out.last_hidden_state  # (B, L, d)
+        layer_mix_weights = None
+        if self.layer_mix_logits is not None and getattr(out, "hidden_states", None) is not None:
+            hs = out.hidden_states
+            n_hs = len(hs)
+            idx = [max(1, n_hs - 7), max(1, n_hs - 4), n_hs - 1]
+            w = torch.softmax(self.layer_mix_logits.float(), dim=0).to(hs[-1].dtype)
+            seq_h = w[0] * hs[idx[0]] + w[1] * hs[idx[1]] + w[2] * hs[idx[2]]
+            layer_mix_weights = w.detach().float()
+        else:
+            seq_h = out.last_hidden_state  # (B, L, d)
         bsz, _, d = seq_h.shape
         t_a = ans_gather_idx.shape[1]
 
@@ -425,6 +446,8 @@ class CrossSpanMMBERT(nn.Module):
             "tok_probs": tok_probs,
             "fused_probs": tok_probs,
         }
+        if layer_mix_weights is not None:
+            result["layer_mix_weights"] = layer_mix_weights
 
         span_logits = None
         span_mask = None

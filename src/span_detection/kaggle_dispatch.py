@@ -493,10 +493,12 @@ def _monitor_and_pull(
     poll_count = 0
     while "RUNNING" in st or "QUEUED" in st:
         if waited >= monitor_max_sec:
-            print(f"[STILL_RUNNING] {active_ref}: {st} after {waited}s — call --resume_ref {active_ref}", flush=True)
+            tag = "HOLD_QUEUED" if "QUEUED" in st else "STILL_RUNNING"
+            print(f"[{tag}] {active_ref}: {st} after {waited}s — call --resume_ref {active_ref}", flush=True)
             return 3
-        time.sleep(run_poll_sec)
-        waited += run_poll_sec
+        interval = 20 if "QUEUED" in st else run_poll_sec
+        time.sleep(interval)
+        waited += interval
         poll_count += 1
         st, msg = _status_str(active_ref, owner, active_slug)
         print(f"  [monitor {waited:03d}s] {active_ref}: {st}", flush=True)
@@ -566,6 +568,7 @@ def dispatch_and_monitor(
     attempt_offset: int = 0,
     monitor_max_sec: int = 420,
     timeout_sec: int | None = None,
+    hold_queued: bool = False,
     owner: str = DEFAULT_OWNER,
 ) -> int:
     rem_gpu = _check_gpu_quota()
@@ -679,6 +682,16 @@ def dispatch_and_monitor(
             active_acc = acc_label
             break
 
+        if hold_queued and "QUEUED" in st:
+            queued_ref["ref"] = None
+            state_file = out_dir / "active_kernel.json"
+            state_file.write_text(
+                json.dumps({"ref": ref, "slug": slug, "acc": acc_label, "kernel_type": kernel_type, "status": "QUEUED"}, indent=2),
+                encoding="utf-8",
+            )
+            print(f"[HOLD_QUEUED] {ref} kept in queue — resume via --resume_ref {ref}", flush=True)
+            return 3
+
         _delete_kernel(ref)
         queued_ref["ref"] = None
         if local_idx < max_attempts and post_delete_wait_sec > 0:
@@ -719,6 +732,7 @@ def main() -> None:
     parser.add_argument("--attempt_offset", type=int, default=0)
     parser.add_argument("--monitor_max_sec", type=int, default=420)
     parser.add_argument("--timeout", type=int, default=None)
+    parser.add_argument("--hold_queued", action="store_true")
     parser.add_argument("--resume_ref", type=str, default=None)
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
@@ -758,10 +772,12 @@ def main() -> None:
         kernel_type=args.kernel_type,
         queue_wait_sec=args.queue_wait,
         post_delete_wait_sec=args.post_delete_wait,
+        poll_interval_sec=15 if args.hold_queued else 5,
         max_attempts=args.max_attempts,
         attempt_offset=args.attempt_offset,
         monitor_max_sec=args.monitor_max_sec,
         timeout_sec=args.timeout,
+        hold_queued=args.hold_queued,
     )
     sys.exit(rc)
 

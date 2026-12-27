@@ -90,6 +90,24 @@
     "seed": 42
   },
   {
+    "wave": 2,
+    "tag": "r01_ragtruth_pilot_a4_v3_layermix",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a4_v3_layermix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 2,
+    "tag": "r01_psiloqa_pilot_a4_v3_layermix",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a4_v3_layermix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
     "wave": 3,
     "tag": "r00b_ragtruth_full_a0",
     "dataset": "ragtruth",
@@ -117,7 +135,8 @@
       "r00_ragtruth_pilot_a4_v3",
       "r00_ragtruth_pilot_a5_v3",
       "r01_ragtruth_pilot_a4_v3_msd_wc",
-      "r01_ragtruth_pilot_a3_v3_msd_wc"
+      "r01_ragtruth_pilot_a3_v3_msd_wc",
+      "r01_ragtruth_pilot_a4_v3_layermix"
     ],
     "select_rank": 0,
     "fallback_config": "experiments/configs/span_a4_v3_adaptive.yaml",
@@ -134,7 +153,8 @@
       "r00_ragtruth_pilot_a4_v3",
       "r00_ragtruth_pilot_a5_v3",
       "r01_ragtruth_pilot_a4_v3_msd_wc",
-      "r01_ragtruth_pilot_a3_v3_msd_wc"
+      "r01_ragtruth_pilot_a3_v3_msd_wc",
+      "r01_ragtruth_pilot_a4_v3_layermix"
     ],
     "select_rank": 1,
     "fallback_config": "experiments/configs/span_a3_v3_adaptive.yaml",
