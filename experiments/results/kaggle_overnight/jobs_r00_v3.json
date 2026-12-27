@@ -1,0 +1,50 @@
+[
+  {
+    "tag": "r00_ragtruth_pilot_a3_v3",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a3_v3_adaptive.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "tag": "r00_ragtruth_pilot_a4_v3",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a4_v3_adaptive.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "tag": "r00_ragtruth_pilot_a5_v3",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a5_v3_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "tag": "r00_psiloqa_pilot_a3_v3",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a3_v3_adaptive.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "tag": "r00_psiloqa_pilot_a4_v3",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a4_v3_adaptive.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "tag": "r00_psiloqa_pilot_a5_v3",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a5_v3_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  }
+]

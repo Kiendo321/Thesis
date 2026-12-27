@@ -207,3 +207,172 @@ def test_crossspan_mmbert_ablation_forward_backward(cfg_kwargs):
         for p in model.parameters()
     )
     assert grads_ok
+
+
+def _reference_max_pool_to_tokens(span_logits: torch.Tensor, span_mask: torch.Tensor) -> torch.Tensor:
+    bsz, t_a, max_w = span_logits.shape
+    probs = torch.sigmoid(span_logits.float()) * span_mask.float()
+    tok_max = torch.zeros(bsz, t_a, device=span_logits.device, dtype=torch.float32)
+    for b in range(bsz):
+        for i in range(t_a):
+            for k in range(min(max_w, t_a - i)):
+                if span_mask[b, i, k]:
+                    val = probs[b, i, k]
+                    tok_max[b, i : i + k + 1] = torch.maximum(tok_max[b, i : i + k + 1], val)
+    return tok_max
+
+
+def test_vectorized_max_pool_exact_match():
+    from src.span_detection.model import BoundedBiaffineHead
+
+    torch.manual_seed(7)
+    span_logits = torch.randn(3, 14, 6)
+    span_mask = torch.ones(3, 14, 6, dtype=torch.bool)
+    span_mask[1, 10:, :] = False
+    for i in range(14):
+        for k in range(6):
+            if i + k >= 14:
+                span_mask[:, i, k] = False
+    fast = BoundedBiaffineHead.max_pool_to_tokens(span_logits, span_mask)
+    ref = _reference_max_pool_to_tokens(span_logits, span_mask)
+    assert torch.allclose(fast, ref, atol=1e-6)
+
+
+def test_v3_preln_adaptive_fusion_and_cf_loss():
+    from src.span_detection.train import build_optimizer_param_groups
+
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256,
+        pad_token_id=0,
+        cls_token_id=1,
+        sep_token_id=2,
+        hidden_size=64,
+        intermediate_size=128,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        max_position_embeddings=64,
+    )
+    cfg = CrossSpanConfig(
+        cv_num_heads=4,
+        use_cross_verify=True,
+        use_word_adapter=True,
+        word_pre_ln=True,
+        word_layerscale_init=0.01,
+        use_biaffine=True,
+        biaffine_dim=16,
+        biaffine_max_width=6,
+        biaffine_bias_init=-3.0,
+        biaffine_fusion_mode="adaptive_residual",
+        use_soft_iou=True,
+        soft_iou_weight=0.25,
+        use_response_gate=True,
+        use_cf_loss=True,
+        cf_weight=0.2,
+        cf_margin=0.4,
+    )
+    model = CrossSpanMMBERT(cfg, dummy_backbone_config=dummy_cfg)
+    model.eval()
+    bsz, seq_len, t_a = 2, 24, 8
+    input_ids = torch.randint(0, 256, (bsz, seq_len))
+    attention_mask = torch.ones(bsz, seq_len, dtype=torch.long)
+    role_ids = torch.zeros(bsz, seq_len, dtype=torch.long)
+    role_ids[:, 10:14] = 1
+    role_ids[:, 14:22] = 2
+    ans_gather_idx = torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a)
+    ans_gather_mask = torch.ones(bsz, t_a, dtype=torch.bool)
+    word_group_ids = torch.tensor([[0, 0, 1, 2, 2, 3, 4, 5], [0, 1, 1, 2, 3, 3, 4, 5]])
+
+    with torch.no_grad():
+        out_eval = model(
+            input_ids=input_ids,
+            attention_mask=attention_mask,
+            role_ids=role_ids,
+            ans_gather_idx=ans_gather_idx,
+            ans_gather_mask=ans_gather_mask,
+            word_group_ids=word_group_ids,
+        )
+    # At step 0, fuse_alpha == 0.0 -> fused_probs MUST equal tok_probs exactly
+    assert torch.allclose(out_eval["fused_probs"], out_eval["tok_probs"], atol=1e-6)
+    assert float(out_eval["fuse_alpha"].item()) == 0.0
+
+    # In train mode with labels, CF loss activates (single backbone pass) & fuse_alpha gets finite grad
+    model.train()
+    token_labels = torch.zeros(bsz, t_a)
+    token_labels[0, 2:4] = 1.0
+    span_labels = torch.zeros(bsz, t_a, 6)
+    span_labels[0, 2, 1] = 1.0
+    resp_labels = torch.tensor([1.0, 0.0])
+
+    out_tr = model(
+        input_ids=input_ids,
+        attention_mask=attention_mask,
+        role_ids=role_ids,
+        ans_gather_idx=ans_gather_idx,
+        ans_gather_mask=ans_gather_mask,
+        word_group_ids=word_group_ids,
+        token_labels=token_labels,
+        span_labels=span_labels,
+        resp_labels=resp_labels,
+    )
+    assert "cf" in out_tr["loss_parts"]
+    assert torch.isfinite(out_tr["loss"])
+    out_tr["loss"].backward()
+    assert model.fuse_alpha is not None and model.fuse_alpha.grad is not None
+    assert torch.isfinite(model.fuse_alpha.grad)
+    assert all((p.grad is None) or torch.isfinite(p.grad).all() for p in model.parameters())
+
+    # Verify LLRD creates decaying learning rates across layers and zero WD on layer_scale
+    groups = build_optimizer_param_groups(model, lr_backbone=3e-5, lr_head=1.5e-4, weight_decay=0.01, layer_lr_decay=0.9)
+    lrs = sorted({g["lr"] for g in groups})
+    assert len(lrs) >= 3
+    assert max(lrs) == pytest.approx(1.5e-4)
+
+
+def test_postprocess_and_significance():
+    from src.span_detection.postprocess import (
+        bridge_single_space_gaps,
+        kfold_cv_calibrate_psiloqa,
+        kfold_cv_calibrate_ragtruth,
+    )
+    from src.span_detection.significance import paired_bootstrap_psiloqa, paired_bootstrap_ragtruth
+
+    cp = np.array([0.8, 0.8, 0.1, 0.8, 0.8, 0.0], dtype=np.float32)
+    bridged = bridge_single_space_gaps(cp, "ab cd ", threshold=0.5, max_gap=1)
+    assert bridged[2] >= 0.5
+    assert bridged[5] == 0.0
+
+    ps_base = []
+    ps_cand = []
+    rt_base = []
+    rt_cand = []
+    for i in range(10):
+        lang = "en" if i < 5 else "hi"
+        ps_base.append({
+            "id": f"p{i}", "lang": lang, "answer_len": 10, "answer_text": "aa bb cc d",
+            "gold_spans": [[0, 4]], "char_probs": np.array([0.7, 0.7, 0.2, 0.2, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], dtype=np.float32),
+        })
+        ps_cand.append({
+            "id": f"p{i}", "lang": lang, "answer_len": 10, "answer_text": "aa bb cc d",
+            "gold_spans": [[0, 4]], "char_probs": np.array([0.9, 0.9, 0.9, 0.9, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1], dtype=np.float32),
+        })
+        rt_base.append({
+            "id": f"r{i}", "task_type": "QA" if i < 5 else "Summary", "answer_len": 10, "context_len": 100 + i * 20,
+            "answer_text": "aa bb cc d", "gold_spans": [[0, 4]], "gold_span_types": ["Evident Conflict"],
+            "char_probs": np.array([0.6, 0.6, 0.1, 0.1, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32), "resp_prob": 0.8,
+        })
+        rt_cand.append({
+            "id": f"r{i}", "task_type": "QA" if i < 5 else "Summary", "answer_len": 10, "context_len": 100 + i * 20,
+            "answer_text": "aa bb cc d", "gold_spans": [[0, 4]], "gold_span_types": ["Evident Conflict"],
+            "char_probs": np.array([0.9, 0.9, 0.9, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], dtype=np.float32), "resp_prob": 0.9,
+        })
+
+    cv_ps = kfold_cv_calibrate_psiloqa(ps_cand, n_splits=5, bridge_gap=1)
+    assert cv_ps["global_cv"]["mean_iou"] == pytest.approx(1.0)
+    cv_rt = kfold_cv_calibrate_ragtruth(rt_cand, n_splits=5, bridge_gap=1)
+    assert cv_rt["global_cv"]["span_f1"] == pytest.approx(1.0)
+
+    sig_ps = paired_bootstrap_psiloqa(ps_base, ps_cand, thr_base=0.5, thr_cand=0.5, n_boot=200, seed=42)
+    assert sig_ps["delta"] > 0 and sig_ps["p_one_sided"] < 0.05
+    sig_rt = paired_bootstrap_ragtruth(rt_base, rt_cand, thr_base=0.5, thr_cand=0.5, n_boot=200, seed=42)
+    assert sig_rt["delta"] > 0 and sig_rt["p_one_sided"] < 0.05
+

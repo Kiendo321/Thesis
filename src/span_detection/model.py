@@ -24,6 +24,7 @@ from transformers import AutoConfig, AutoModel
 
 from src.span_detection.losses import (
     BoundedBiaffineSpanFocalLoss,
+    CounterfactualContextSwapLoss,
     DifferentiableSoftIoULoss,
     FocalBCEWithLogitsLoss,
     ResponseGateBCELoss,
@@ -43,6 +44,8 @@ class CrossSpanConfig:
     cv_layerscale_init: float = 0.01
     use_word_adapter: bool = False
     word_adapter_dropout: float = 0.1
+    word_pre_ln: bool = False
+    word_layerscale_init: float = 0.01
     use_biaffine: bool = False
     biaffine_dim: int = 192
     biaffine_max_width: int = 32
@@ -50,9 +53,13 @@ class CrossSpanConfig:
     biaffine_focal_gamma: float = 2.0
     biaffine_bias_init: float = -5.0
     biaffine_fuse_lambda: float = 0.6
+    biaffine_fusion_mode: str = "linear_prob"
     use_response_gate: bool = False
     response_gate_weight: float = 0.25
     response_lse_tau: float = 2.0
+    use_cf_loss: bool = False
+    cf_weight: float = 0.2
+    cf_margin: float = 0.4
     head_dropout: float = 0.1
     max_answer_len: int = 512
 
@@ -140,18 +147,31 @@ class CrossVerificationBlock(nn.Module):
 class WordAwareResidualAdapter(nn.Module):
     """Groups subword tokens belonging to the same word via intra-word attention pooling."""
 
-    def __init__(self, hidden_size: int, dropout: float = 0.1) -> None:
+    def __init__(
+        self,
+        hidden_size: int,
+        dropout: float = 0.1,
+        pre_ln: bool = False,
+        layerscale_init: float = 0.01,
+    ) -> None:
         super().__init__()
+        self.pre_ln = bool(pre_ln)
         self.att_w = nn.Linear(hidden_size, hidden_size // 2)
         self.att_v = nn.Linear(hidden_size // 2, 1, bias=False)
         self.gate = nn.Linear(2 * hidden_size, hidden_size)
         self.proj = nn.Linear(2 * hidden_size, hidden_size)
         self.drop = nn.Dropout(dropout)
         self.ln = nn.LayerNorm(hidden_size)
+        if self.pre_ln:
+            self.layer_scale = nn.Parameter(torch.full((hidden_size,), float(layerscale_init)))
+        else:
+            self.layer_scale = None
 
     def forward(self, h_ans: torch.Tensor, word_group_ids: torch.Tensor) -> torch.Tensor:
         """word_group_ids: (B, T_A), non-negative int per word, -1 for pad/ignored."""
         bsz, t_a, d = h_ans.shape
+        h_in = self.ln(h_ans) if self.pre_ln else h_ans
+
         # Intra-word pairwise mask: (B, T_A, T_A) — safe for T_A <= 512 (~1-2MB)
         valid = word_group_ids >= 0
         same_word = (
@@ -163,15 +183,17 @@ class WordAwareResidualAdapter(nn.Module):
         eye = torch.eye(t_a, device=h_ans.device, dtype=torch.bool).unsqueeze(0)
         safe_same = same_word | eye
 
-        raw_score = self.att_v(torch.tanh(self.att_w(h_ans))).squeeze(-1)  # (B, T_A)
+        raw_score = self.att_v(torch.tanh(self.att_w(h_in))).squeeze(-1)  # (B, T_A)
         scores = raw_score[:, None, :].expand(bsz, t_a, t_a).float()
         scores = scores.masked_fill(~safe_same, -1e4)
-        weights = torch.softmax(scores, dim=-1).to(h_ans.dtype)
-        u_word = torch.bmm(weights, h_ans)
+        weights = torch.softmax(scores, dim=-1).to(h_in.dtype)
+        u_word = torch.bmm(weights, h_in)
 
-        cat = torch.cat([h_ans, u_word], dim=-1)
+        cat = torch.cat([h_in, u_word], dim=-1)
         g = torch.sigmoid(self.gate(cat))
         upd = self.drop(self.proj(cat))
+        if self.pre_ln and self.layer_scale is not None:
+            return h_ans + self.layer_scale.to(h_ans.dtype) * (g * upd)
         return self.ln(h_ans + g * upd)
 
 
@@ -237,10 +259,14 @@ class BoundedBiaffineHead(nn.Module):
         w = min(max_w, t_a)
         for k in range(w):
             # Span starting at i with length k+1 covers tokens i .. i+k
+            # Equivalently token t is covered by starts i in [t-k, t]
             p_k = probs[:, : t_a - k, k]  # (B, T_A - k)
-            for off in range(k + 1):
-                end_pos = t_a - k + off
-                tok_max[:, off:end_pos] = torch.maximum(tok_max[:, off:end_pos], p_k)
+            if k == 0:
+                pooled = p_k
+            else:
+                padded = F.pad(p_k, (k, k), value=0.0)  # (B, T_A + k)
+                pooled = F.max_pool1d(padded.unsqueeze(1), kernel_size=k + 1, stride=1).squeeze(1)
+            tok_max = torch.maximum(tok_max, pooled)
         return tok_max
 
 
@@ -277,7 +303,12 @@ class CrossSpanMMBERT(nn.Module):
             else None
         )
         self.word_adapter = (
-            WordAwareResidualAdapter(hidden_size=hidden_size, dropout=cfg.word_adapter_dropout)
+            WordAwareResidualAdapter(
+                hidden_size=hidden_size,
+                dropout=cfg.word_adapter_dropout,
+                pre_ln=cfg.word_pre_ln,
+                layerscale_init=cfg.word_layerscale_init,
+            )
             if cfg.use_word_adapter
             else None
         )
@@ -292,6 +323,17 @@ class CrossSpanMMBERT(nn.Module):
             else None
         )
 
+        # Adaptive residual fusion gate (initialized alpha=0 so fused_logits == tok_logits at step 0)
+        self.use_adaptive_fusion = bool(cfg.use_biaffine and cfg.biaffine_fusion_mode == "adaptive_residual")
+        if self.use_adaptive_fusion:
+            self.fuse_gate = nn.Linear(hidden_size, 1)
+            self.fuse_alpha = nn.Parameter(torch.tensor(0.0))
+            self.fuse_span_offset = nn.Parameter(torch.tensor(float(cfg.biaffine_bias_init)))
+        else:
+            self.fuse_gate = None
+            self.fuse_alpha = None
+            self.fuse_span_offset = None
+
         self.head_drop = nn.Dropout(cfg.head_dropout)
         self.token_head = nn.Linear(hidden_size, 1)
 
@@ -304,6 +346,7 @@ class CrossSpanMMBERT(nn.Module):
         self.iou_loss_fn = DifferentiableSoftIoULoss(eps=1.0, mode="batch_micro") if cfg.use_soft_iou else None
         self.biaffine_loss_fn = BoundedBiaffineSpanFocalLoss(gamma=cfg.biaffine_focal_gamma) if cfg.use_biaffine else None
         self.resp_loss_fn = ResponseGateBCELoss() if cfg.use_response_gate else None
+        self.cf_loss_fn = CounterfactualContextSwapLoss(margin=cfg.cf_margin) if cfg.use_cf_loss else None
 
     def enable_gradient_checkpointing(self) -> None:
         if hasattr(self.backbone, "gradient_checkpointing_enable"):
@@ -351,11 +394,13 @@ class CrossSpanMMBERT(nn.Module):
 
         # Gather answer token states (B, T_A, d)
         gather_exp = ans_gather_idx.unsqueeze(-1).expand(bsz, t_a, d)
-        h_ans = torch.gather(seq_h, dim=1, index=gather_exp)
+        h_ans_raw = torch.gather(seq_h, dim=1, index=gather_exp)
+        h_ans = h_ans_raw
+
+        if ctx_gather_mask is None and (self.cross_verify is not None):
+            ctx_gather_mask = ((role_ids == 0) | (role_ids == 1)) & attention_mask.bool()
 
         if self.cross_verify is not None:
-            if ctx_gather_mask is None:
-                ctx_gather_mask = ((role_ids == 0) | (role_ids == 1)) & attention_mask.bool()
             h_ans, _, _ = self.cross_verify(h_ans, seq_h, ctx_gather_mask)
 
         if self.word_adapter is not None and word_group_ids is not None:
@@ -373,12 +418,21 @@ class CrossSpanMMBERT(nn.Module):
 
         span_logits = None
         span_mask = None
+        fused_logits = None
         if self.biaffine is not None:
             span_logits, span_mask = self.biaffine(h_drop, ans_gather_mask)
             result["span_logits"] = span_logits
             result["span_mask"] = span_mask
             with torch.no_grad():
-                span_tok_probs = BoundedBiaffineHead.max_pool_to_tokens(span_logits, span_mask)
+                span_tok_probs = BoundedBiaffineHead.max_pool_to_tokens(span_logits.detach(), span_mask)
+            if self.use_adaptive_fusion and self.fuse_gate is not None and self.fuse_alpha is not None and self.fuse_span_offset is not None:
+                g_t = torch.sigmoid(self.fuse_gate(h_drop).squeeze(-1).float())
+                span_prior = torch.sigmoid(self.fuse_span_offset.float())
+                fused_logits = tok_logits.float() + self.fuse_alpha.float() * g_t * (span_tok_probs - span_prior)
+                result["fused_logits"] = fused_logits
+                result["fused_probs"] = torch.sigmoid(fused_logits.detach())
+                result["fuse_alpha"] = self.fuse_alpha.detach().float()
+            else:
                 lam = float(self.cfg.biaffine_fuse_lambda)
                 result["fused_probs"] = lam * tok_probs + (1.0 - lam) * span_tok_probs
 
@@ -394,13 +448,24 @@ class CrossSpanMMBERT(nn.Module):
             result["resp_probs"] = torch.sigmoid(resp_logits.detach())
 
         if token_labels is not None:
-            loss = self.tok_loss_fn(tok_logits, token_labels, ans_gather_mask)
-            loss_parts: dict[str, torch.Tensor] = {"tok": loss.detach()}
-
-            if self.iou_loss_fn is not None:
-                l_iou = self.iou_loss_fn(tok_logits, token_labels, ans_gather_mask)
-                loss = loss + self.cfg.soft_iou_weight * l_iou
-                loss_parts["iou"] = l_iou.detach()
+            if fused_logits is not None:
+                l_tok_raw = self.tok_loss_fn(tok_logits, token_labels, ans_gather_mask)
+                l_tok_fused = self.tok_loss_fn(fused_logits, token_labels, ans_gather_mask)
+                loss = 0.5 * l_tok_raw + 0.5 * l_tok_fused
+                loss_parts: dict[str, torch.Tensor] = {"tok": loss.detach()}
+                if self.iou_loss_fn is not None:
+                    l_iou_raw = self.iou_loss_fn(tok_logits, token_labels, ans_gather_mask)
+                    l_iou_fused = self.iou_loss_fn(fused_logits, token_labels, ans_gather_mask)
+                    l_iou = 0.5 * l_iou_raw + 0.5 * l_iou_fused
+                    loss = loss + self.cfg.soft_iou_weight * l_iou
+                    loss_parts["iou"] = l_iou.detach()
+            else:
+                loss = self.tok_loss_fn(tok_logits, token_labels, ans_gather_mask)
+                loss_parts = {"tok": loss.detach()}
+                if self.iou_loss_fn is not None:
+                    l_iou = self.iou_loss_fn(tok_logits, token_labels, ans_gather_mask)
+                    loss = loss + self.cfg.soft_iou_weight * l_iou
+                    loss_parts["iou"] = l_iou.detach()
 
             if (
                 self.biaffine_loss_fn is not None
@@ -417,6 +482,23 @@ class CrossSpanMMBERT(nn.Module):
                 l_resp = self.resp_loss_fn(resp_logits, resp_labels)
                 loss = loss + self.cfg.response_gate_weight * l_resp
                 loss_parts["resp"] = l_resp.detach()
+
+            # Counterfactual Context-Swap Loss: ZERO extra backbone forward pass!
+            if (
+                self.cf_loss_fn is not None
+                and self.cross_verify is not None
+                and ctx_gather_mask is not None
+                and bsz >= 2
+            ):
+                seq_h_swap = torch.roll(seq_h.detach(), shifts=1, dims=0)
+                ctx_mask_swap = torch.roll(ctx_gather_mask, shifts=1, dims=0)
+                h_cf, _, _ = self.cross_verify(h_ans_raw, seq_h_swap, ctx_mask_swap)
+                if self.word_adapter is not None and word_group_ids is not None:
+                    h_cf = self.word_adapter(h_cf, word_group_ids)
+                cf_logits = self.token_head(self.head_drop(h_cf)).squeeze(-1)
+                l_cf = self.cf_loss_fn(tok_logits, cf_logits, token_labels, ans_gather_mask)
+                loss = loss + self.cfg.cf_weight * l_cf
+                loss_parts["cf"] = l_cf.detach()
 
             result["loss"] = loss
             result["loss_parts"] = loss_parts

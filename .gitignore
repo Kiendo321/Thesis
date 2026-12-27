@@ -51,6 +51,7 @@ experiments/cache/*
 kaggle.json
 kaggle_outputs/
 kaggle_job/
+**/*_dev_preds.jsonl
 
 # --- LaTeX Build Artifacts ---
 *.aux

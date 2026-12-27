@@ -126,3 +126,25 @@ class ResponseGateBCELoss(nn.Module):
         return F.binary_cross_entropy_with_logits(
             resp_logits.float(), resp_targets.float()
         )
+
+
+class CounterfactualContextSwapLoss(nn.Module):
+    """Margin ranking loss pushing swapped-context hallucination probability above grounded prob."""
+
+    def __init__(self, margin: float = 0.4) -> None:
+        super().__init__()
+        self.margin = float(margin)
+
+    def forward(
+        self,
+        orig_logits: torch.Tensor,
+        cf_logits: torch.Tensor,
+        targets: torch.Tensor,
+        mask: torch.Tensor,
+    ) -> torch.Tensor:
+        sup_mask = mask.bool() & (targets < 0.5)
+        if not sup_mask.any():
+            return cf_logits.sum() * 0.0
+        p_orig = torch.sigmoid(orig_logits[sup_mask].detach().float())
+        p_cf = torch.sigmoid(cf_logits[sup_mask].float())
+        return F.relu(self.margin - (p_cf - p_orig)).mean()

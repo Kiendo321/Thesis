@@ -1,0 +1,29 @@
+{
+  "branch": "exp/kaggle-overnight",
+  "base_commit": "01766c2",
+  "rtx5060_reference": {
+    "psiloqa_pilot": {
+      "A0": { "tuned_iou": 0.5085, "ap": 0.6379, "gap": 0.1293, "weak4": 0.4040, "frag": 0.0928 },
+      "A1_v2": { "tuned_iou": 0.5106, "ap": 0.6484, "gap": 0.1378, "weak4": 0.3976, "frag": 0.1105, "def05": 0.5031 },
+      "A2_v2": { "tuned_iou": 0.5018, "ep1_def05": 0.5158, "frag": 0.0368 },
+      "A3_v2": { "tuned_iou": 0.5182, "ap": 0.6330, "gap": 0.1148, "weak4": 0.4101, "frag": 0.0324 },
+      "A4_v2": { "tuned_iou": 0.5073, "ap": 0.6241, "gap": 0.1168, "weak4": 0.3922, "frag": 0.0398 }
+    },
+    "ragtruth_pilot": {
+      "A0": { "tuned_f1": 0.4622, "def05": 0.3280, "ex_f1": 0.7153, "summ_f1": 0.2793, "q75_f1": 0.4030, "conflict_r": 0.3416, "baseless_r": 0.4742 },
+      "A1_v2": { "tuned_f1": 0.4754, "def05": 0.4316, "ex_f1": 0.7466, "summ_f1": 0.2911, "q75_f1": 0.4204, "conflict_r": 0.4033, "baseless_r": 0.5078 },
+      "A2_v2": { "tuned_f1": 0.4469, "def05": 0.3906, "ex_f1": 0.7321, "summ_f1": 0.2428, "q75_f1": 0.3573, "conflict_r": 0.3627, "baseless_r": 0.5249 },
+      "A3_v2": { "tuned_f1": 0.4179, "def05": 0.1872, "ex_f1": 0.7158, "summ_f1": 0.1925, "q75_f1": 0.3419, "conflict_r": 0.3100, "baseless_r": 0.5066 },
+      "A4_v2": { "tuned_f1": 0.4204, "def05": 0.2373, "ex_f1": 0.7407, "summ_f1": 0.2473, "q75_f1": 0.3251, "conflict_r": 0.2847, "baseless_r": 0.5405 }
+    }
+  },
+  "champion_pilot": {
+    "ragtruth": { "name": "A1_v2 (RTX 5060 ref)", "span_f1": 0.4754, "config": "experiments/configs/span_a1_soft_iou.yaml" },
+    "psiloqa": { "name": "A3_v2 (RTX 5060 ref)", "mean_iou": 0.5182, "config": "experiments/configs/span_a3_word_biaffine.yaml" }
+  },
+  "champion_full": {
+    "ragtruth": null,
+    "psiloqa": null
+  },
+  "rounds": []
+}
