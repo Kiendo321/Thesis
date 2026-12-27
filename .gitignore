@@ -26,6 +26,7 @@ data/raw/*
 !data/raw/.gitkeep
 data/processed/*
 !data/processed/.gitkeep
+data/eval/span_detection/*.jsonl
 *.parquet
 *.arrow
 *.faiss
@@ -40,11 +41,16 @@ data/processed/*
 *.tar.gz
 .cache/
 huggingface_cache/
+checkpoints/
+models/
 
 # --- Experiment Raw API Caches & Local Credentials ---
 experiments/cache/
 experiments/cache/*
 .kaggle/
+kaggle.json
+kaggle_outputs/
+kaggle_job/
 
 # --- LaTeX Build Artifacts ---
 *.aux

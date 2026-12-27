@@ -75,3 +75,12 @@
   - Ưu tiên số 1 là **khả năng thực hiện & tái lập (*Feasibility & Reproducibility*)**; không bắt buộc giữ đủ 3 trụ cột cũ, không bắt buộc tiếng Việt hay miền du lịch ở bước benchmark (ưu tiên các bộ **đa ngôn ngữ** nếu độ khả thi tương đương).
   - Không giới hạn kỹ thuật đề xuất (inference-time/thuật toán hay fine-tune nhẹ đều được), miễn tái hiện đúng baseline trên cùng backbone và vượt điểm công bằng.
   - Chủ động kiểm chứng thực nghiệm trước trên tập `dev_explore` / `dev_confirm` (đóng băng `test`) ở hậu trường theo [`docs/CLOUD_EXECUTION_SPEC.md`](CLOUD_EXECUTION_SPEC.md) để đảm bảo bản Proposal gửi Cô trước **Thứ 2 (28/12/2026)** vững chắc về mặt thực thi.
+
+### Cập nhật Chuẩn bị Proposal — 27/12/2026 (`DEC-004`, Sẵn sàng nộp trước Thứ 2 `28/12/2026`)
+- **Kết quả sàng lọc Benchmark (`$0 API`, open-weight):** Sau kiểm định đêm 26/12 ([`docs/overnight_dataset_baseline_audit.md`](overnight_dataset_baseline_audit.md)) và 2 vòng rà soát sâu 27/12 ([`docs/span_detection_technical_design.md`](span_detection_technical_design.md)), đã chốt **1 bài toán chuẩn duy nhất** (*Grounded Multilingual Span-Level Hallucination Detection for RAG*) trên **2 public benchmarks đồng nhất 100%**: **`PsiloQA`** (EMNLP 2025 Findings, 14 ngôn ngữ, 63,792 train) + **`RAGTruth`** (ACL 2024, tiếng Anh, nhãn người gán 100%).
+- **Hướng đề xuất gọn, khả thi:** Một kiến trúc encoder đơn mô-đun **`CrossSpan-mmBERT`** (`jhu-clsp/mmBERT-base 307M` + `~3%` tham số), khắc phục 3 nút thắt gốc có dẫn chứng từ bài báo: mất cân bằng lớp 10× & `AP-IoU = +12.41` đpt, điểm mù cửa sổ trượt 128 token ở 15/22 tầng, và bẫy tương đồng trên lỗi `Conflict`.
+- **Chuẩn bị cho buổi báo cáo/gửi Proposal 28/12:** Đã hoàn thiện bản nháp [`docs/proposal_draft.md`](proposal_draft.md) (trình bày dạng giả thuyết + bảng baseline gốc đã kiểm chứng, tách biệt khỏi báo cáo kiểm chứng nội bộ [`docs/proposal_validation_report.md`](proposal_validation_report.md)).
+- **Câu hỏi xin ý kiến Cô Hậu khi gửi Proposal:**
+  1. Cô đồng ý với cách thu hẹp về **1 bài toán chuẩn `PsiloQA` + `RAGTruth`** trước, sau đó tích hợp Demo kiểm chứng thuyết minh du lịch Việt–Anh ở giai đoạn cuối (Tuần 9–11) không?
+  2. Quy ước tách tập `RAGTruth` train nội bộ theo `source_hash` (13,590 train / 1,500 dev / 2,700 locked test) để không rò rỉ dữ liệu nguồn đã đạt chuẩn của Cô chưa?
+  3. Xin cô xác nhận hạn nộp bản chính thức theo biểu mẫu Khoa CNTT và lịch báo cáo tiến độ tuần cố định.

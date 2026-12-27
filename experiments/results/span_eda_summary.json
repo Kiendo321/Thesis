@@ -1,0 +1,176 @@
+{
+  "psiloqa_train_pilot": {
+    "n": 3189,
+    "has_hallu_rate": 0.8918,
+    "pos_char_rate": 0.4236,
+    "n_spans": 4335,
+    "span_char_len_median": 21.0,
+    "ctx_char_len_mean": 463.0,
+    "ctx_char_len_p95": 1373.8,
+    "ans_char_len_mean": 241.2,
+    "lang_counts": {
+      "ar": 93,
+      "ca": 292,
+      "cs": 233,
+      "de": 61,
+      "en": 806,
+      "es": 107,
+      "eu": 97,
+      "fa": 150,
+      "fi": 328,
+      "fr": 91,
+      "hi": 310,
+      "it": 100,
+      "sv": 262,
+      "zh": 259
+    },
+    "task_counts": {
+      "QA": 3189
+    },
+    "span_type_counts": {
+      "Hallucination": 4335
+    },
+    "unique_sources": 3059
+  },
+  "psiloqa_dev_eval": {
+    "n": 939,
+    "has_hallu_rate": 0.8775,
+    "pos_char_rate": 0.4484,
+    "n_spans": 1209,
+    "span_char_len_median": 22.0,
+    "ctx_char_len_mean": 456.8,
+    "ctx_char_len_p95": 1308.0,
+    "ans_char_len_mean": 237.8,
+    "lang_counts": {
+      "ar": 40,
+      "ca": 74,
+      "cs": 55,
+      "de": 40,
+      "en": 222,
+      "es": 40,
+      "eu": 40,
+      "fa": 41,
+      "fi": 79,
+      "fr": 40,
+      "hi": 91,
+      "it": 40,
+      "sv": 69,
+      "zh": 68
+    },
+    "task_counts": {
+      "QA": 939
+    },
+    "span_type_counts": {
+      "Hallucination": 1209
+    },
+    "unique_sources": 928
+  },
+  "ragtruth_train_pilot": {
+    "n": 1506,
+    "has_hallu_rate": 0.4336,
+    "pos_char_rate": 0.0534,
+    "n_spans": 1202,
+    "span_char_len_median": 32.0,
+    "ctx_char_len_mean": 2294.5,
+    "ctx_char_len_p95": 5823.0,
+    "ans_char_len_mean": 800.1,
+    "lang_counts": {
+      "en": 1506
+    },
+    "task_counts": {
+      "Data2txt": 528,
+      "QA": 504,
+      "Summary": 474
+    },
+    "span_type_counts": {
+      "Evident Baseless Info": 492,
+      "Evident Conflict": 461,
+      "Subtle Baseless Info": 233,
+      "Subtle Conflict": 16
+    },
+    "unique_sources": 251
+  },
+  "ragtruth_dev_eval": {
+    "n": 1506,
+    "has_hallu_rate": 0.4475,
+    "pos_char_rate": 0.0533,
+    "n_spans": 1292,
+    "span_char_len_median": 31.0,
+    "ctx_char_len_mean": 2315.2,
+    "ctx_char_len_p95": 5010.0,
+    "ans_char_len_mean": 801.8,
+    "lang_counts": {
+      "en": 1506
+    },
+    "task_counts": {
+      "Data2txt": 528,
+      "QA": 504,
+      "Summary": 474
+    },
+    "span_type_counts": {
+      "Evident Baseless Info": 544,
+      "Evident Conflict": 469,
+      "Subtle Baseless Info": 259,
+      "Subtle Conflict": 20
+    },
+    "unique_sources": 251
+  },
+  "ragtruth_train_full_stats": {
+    "n": 15090,
+    "has_hallu_rate": 0.4454,
+    "pos_char_rate": 0.0552,
+    "n_spans": 12756,
+    "span_char_len_median": 31.0,
+    "ctx_char_len_mean": 2346.8,
+    "ctx_char_len_p95": 5308.0,
+    "ans_char_len_mean": 801.6,
+    "lang_counts": {
+      "en": 15090
+    },
+    "task_counts": {
+      "Data2txt": 5298,
+      "QA": 5034,
+      "Summary": 4758
+    },
+    "span_type_counts": {
+      "Evident Baseless Info": 5499,
+      "Evident Conflict": 4705,
+      "Subtle Baseless Info": 2367,
+      "Subtle Conflict": 185
+    },
+    "unique_sources": 2514
+  },
+  "psiloqa_train_full_stats": {
+    "n": 63792,
+    "has_hallu_rate": 0.8877,
+    "pos_char_rate": 0.4085,
+    "n_spans": 84645,
+    "span_char_len_median": 22.0,
+    "ctx_char_len_mean": 471.2,
+    "ctx_char_len_p95": 1420.0,
+    "ans_char_len_mean": 241.5,
+    "lang_counts": {
+      "ar": 1857,
+      "ca": 5843,
+      "cs": 4665,
+      "de": 1229,
+      "en": 16115,
+      "es": 2138,
+      "eu": 1935,
+      "fa": 3008,
+      "fi": 6557,
+      "fr": 1824,
+      "hi": 6201,
+      "it": 1999,
+      "sv": 5234,
+      "zh": 5187
+    },
+    "task_counts": {
+      "QA": 63792
+    },
+    "span_type_counts": {
+      "Hallucination": 84645
+    },
+    "unique_sources": 25844
+  }
+}

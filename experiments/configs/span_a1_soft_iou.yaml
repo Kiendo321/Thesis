@@ -1,0 +1,24 @@
+exp_id: EXP-102
+name: A1_soft_iou_focal
+description: "A0 + Batch-Micro Differentiable Soft-IoU loss (weight=0.25) with calibrated BCE"
+backbone_name: jhu-clsp/mmBERT-base
+use_focal_bce: false
+focal_gamma: 0.0
+use_soft_iou: true
+soft_iou_weight: 0.25
+use_cross_verify: false
+use_word_adapter: false
+use_biaffine: false
+biaffine_weight: 0.0
+use_response_gate: false
+response_gate_weight: 0.0
+learning_rate_backbone: 3.0e-5
+learning_rate_head: 1.5e-4
+epochs: 2
+batch_size: 2
+grad_accum: 8
+max_length: 1536
+max_answer_len: 512
+weight_decay: 0.01
+warmup_ratio: 0.1
+seed: 42

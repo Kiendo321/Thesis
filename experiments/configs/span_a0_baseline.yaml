@@ -1,0 +1,24 @@
+exp_id: EXP-101
+name: A0_mmbert_baseline
+description: "Vanilla mmBERT-base + Linear Token Head + standard BCE (apples-to-apples baseline)"
+backbone_name: jhu-clsp/mmBERT-base
+use_focal_bce: false
+focal_gamma: 0.0
+use_soft_iou: false
+soft_iou_weight: 0.0
+use_cross_verify: false
+use_word_adapter: false
+use_biaffine: false
+biaffine_weight: 0.0
+use_response_gate: false
+response_gate_weight: 0.0
+learning_rate_backbone: 3.0e-5
+learning_rate_head: 1.0e-4
+epochs: 2
+batch_size: 2
+grad_accum: 8
+max_length: 1536
+max_answer_len: 512
+weight_decay: 0.01
+warmup_ratio: 0.1
+seed: 42
