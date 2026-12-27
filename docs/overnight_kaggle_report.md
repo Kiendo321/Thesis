@@ -58,7 +58,29 @@
 - Đã xác minh trên Kaggle CLI `2.2.6` (tài khoản `kingstar123`, quota GPU **`30.00h / 30.00h` còn nguyên**): `kaggle kernels delete -y <slug>` hoạt động tốt ngay khi kernel ở trạng thái `QUEUED`.
 - **Phát hiện 1 (19:02Z):** `NvidiaL4` không khả dụng trên tài khoản Kaggle miễn phí (`P100` đã ngừng từ 09/2026); 9 lần thử đầu trên `NvidiaL4` đều kẹt `QUEUED`. Đã đối chiếu metadata kernel GPU cũ của tài khoản (`machineShape: "NvidiaTeslaT4"`).
 - **Phát hiện 2 (19:08Z & 19:16Z — Sliding-window HTTP 429):** Sau 13 lần `SaveKernel` trong 16 phút (`19:08:38Z`), Kaggle trả `429 Too Many Requests`. Sau `6.5` phút cooldown (`19:15:15Z`), `attempt 1` (`NvidiaTeslaT4/script`) thành công (`rc=0`), kẹt `QUEUED` `50s`, xóa, đợi `30s`, và `attempt 2` (`19:16:46Z`) **lập tức bị `429` trở lại** — chứng tỏ cửa sổ rate-limit trượt của `SaveKernel` đang đầy và việc xóa ở `50s` làm mất vị trí FIFO lẫn mất lượt `SaveKernel`.
-- **Chiến lược mới (Patient Hold + Notebook Mode):**
-  - Chờ cooldown đến `19:23:00Z`, thêm cờ `--hold_queued` (không xóa kernel khi còn `QUEUED`; giữ chỗ trong hàng đợi và poll HTTPS GET mỗi `20s`, **0 lệnh `SaveKernel` phát sinh**).
-  - Chuyển `mega1` sang `kernel_type: "notebook"` trên `NvidiaTeslaT4` (T4 x2, chạy 2 worker song song, `prefetch_backbone()` tải trước `mmBERT-base`).
-  - Gộp **3 wave (`16` jobs)** vào 1 session duy nhất: Wave 1 (`6` pilot v3) → Wave 2 (`6` pilot `MSD 5x` + `IntraWordConsistencyLoss 0.15` + `LLRD 0.90` + **`Top-K LayerMix +3 params`**) → Wave 3 (`4` Full `RAGTruth 13,584`: `A0`, `A1 v2`, và tự động chọn top-2 pilot v3 thắng cuộc).
+- **Phát hiện 3 (20:16Z — Xác nhận chính thức từ Kaggle Staff `product-feedback/766456`):** Cả `nb-r1` (`25.8` phút hold) lẫn `nb-r2` (`25.8` phút hold) đều `QUEUED` không lỗi (`quota 30.00h/30.00h` còn nguyên). Bài đăng chính thức của Kaggle Staff (12/2026) xác nhận nhu cầu GPU miễn phí `T4 x2` tăng gấp đôi, tạo hàng đợi FIFO thực 1.000–2.000+ người; **xóa session đang `QUEUED` làm mất vị trí FIFO**.
+- **Chiến lược Dual-Slot + CPU Song song:**
+  - **Slot #1 (`crossspan-hc-mega1-nb-r2`):** Giữ nguyên liên tục từ `19:50:14Z` để bảo toàn thứ tự FIFO (chỉ poll HTTPS GET, `0` lệnh `SaveKernel`).
+  - **Slot #2 (`lotto` qua `kaggle_dual_wait.py`):** Đẩy tối đa `1` lần thử `50s` mỗi cửa sổ `420s` (~8 lần/giờ, luân phiên `script`/`notebook`); slot nào vào `RUNNING` trước sẽ tự xóa slot còn lại.
+  - Đã nâng cấp [`notebooks/CrossSpan_mmBERT_Colab_Full.ipynb`](../notebooks/CrossSpan_mmBERT_Colab_Full.ipynb) đầy đủ cấu hình `v3/v4` + `--save_dev_preds` + `analyze_round.py --cv` + `significance.py` sẵn sàng chạy ngay trên **Colab Pro L4/A100** (không hàng đợi).
+
+---
+
+## 6. Chẩn đoán Tokenization & Span-Width trên `mmBERT-base` (CPU Zero-GPU, `train/dev` ONLY)
+
+> Chạy bằng [`src/span_detection/eda_diagnostics.py`](../src/span_detection/eda_diagnostics.py) → [`token_span_diagnostics.json`](../experiments/results/kaggle_overnight/token_span_diagnostics.json). Tuyệt đối **KHÔNG** đọc tập `test`.
+
+| Chỉ số | `PsiloQA` (`4,128` mẫu) | `RAGTruth` (`3,012` mẫu) | Hệ quả thiết kế |
+| :--- | :---: | :---: | :--- |
+| `aligned_zero_rate` (span mất khi map offset) | `0.07%` (`4/5,544`) | **`0.00%`** (`0/2,494`) | Xác nhận `data.py` căn chỉnh chính xác |
+| `ans_truncated_rate` (`max_answer_len=512`) | `0.65%` | **`0.00%`** | Không mất ngữ cảnh câu trả lời |
+| Token positive rate | `41.78%` (`logit=-0.33`) | `5.60%` (`logit=-2.83`) | `Summary` cực thưa: **`2.93%`** vs `QA`: `8.39%` |
+| Độ rộng span `p50 / p90 / p95` (token) | `7.0 / 49.1 / 83.0` | `6.0 / 24.0 / 34.0` | Đuôi dài tập trung ở `QA` & đa ngôn ngữ |
+| Tỷ lệ cắt cụt **`L_max=32 → 48 → 64`** | **`15.8% → 10.3% → 7.4%`** | **`5.4% → 2.2% → 1.3%`** | **`RAGTruth QA`: `20.04% → 9.47%`!** |
+| Mật độ cặp span `p_span` (`L_max=32 / 48`) | `6.5e-4 / 5.1e-4` | `1.6e-4 / 1.2e-4` | Mật độ span thưa hơn token **~350×** trên `RAGTruth` |
+| `optimal_bias_init = log(p/(1-p))` (`L32 / L48`) | `-7.34 / -7.58` | `-8.73 / -9.05` | Lý giải gốc vì sao `0.6/0.4` cứng + `bias=-5.0` nén xác suất |
+
+**Subword-per-word fertility (bằng chứng định lượng cho `WordAwareResidualAdapter` & `IntraWordConsistencyLoss`):**
+- Tiếng Anh (`RAGTruth`): `1.25–1.28` subwords/từ (`16.8–19.0%` từ bị tách); `PsiloQA EN`: `1.475` (`23.4%`).
+- Ngôn ngữ chắp dính / phi-Latin trên `PsiloQA`: **`fi = 2.964` (`76.7%` từ bị tách)**, **`eu = 2.365` (`68.4%`)**, **`hi = 2.306` (`58.6%`)**, **`ar = 2.208` (`57.1%`)**, **`sv = 2.145` (`54.6%`)**, **`cs = 2.114` (`57.8%`)**.
+- Đã thêm cấu hình hiệu chuẩn **`experiments/configs/span_a4_v4_calibrated.yaml` (`EXP-112`)** (`biaffine_max_width=48`, `biaffine_bias_init=-7.5`, `LayerMix`, `MSD 5×`, `IntraWordConsistency`, `LLRD 0.90`) sẵn sàng cho `mega2` / Colab Pro.
