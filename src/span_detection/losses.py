@@ -148,3 +148,31 @@ class CounterfactualContextSwapLoss(nn.Module):
         p_orig = torch.sigmoid(orig_logits[sup_mask].detach().float())
         p_cf = torch.sigmoid(cf_logits[sup_mask].float())
         return F.relu(self.margin - (p_cf - p_orig)).mean()
+
+
+class IntraWordConsistencyLoss(nn.Module):
+    """Zero-parameter intra-word probability consistency loss (reduces subword fragmentation).
+
+    Minimizes MSE between each subword probability and its word-group mean probability
+    strictly for words split into >=2 valid answer subword tokens.
+    """
+
+    def forward(
+        self,
+        logits: torch.Tensor,
+        word_group_ids: torch.Tensor,
+        mask: torch.Tensor,
+    ) -> torch.Tensor:
+        probs = torch.sigmoid(logits.float())
+        valid = mask.bool() & (word_group_ids >= 0)
+        same_word = (
+            (word_group_ids[:, :, None] == word_group_ids[:, None, :])
+            & valid[:, :, None]
+            & valid[:, None, :]
+        )
+        counts = same_word.float().sum(dim=-1)  # (B, T_A)
+        multi = valid & (counts > 1.0)
+        if not multi.any():
+            return logits.sum() * 0.0
+        p_bar = (same_word.float() * probs[:, None, :]).sum(dim=-1) / counts.clamp(min=1.0)
+        return ((probs - p_bar) ** 2)[multi].mean()

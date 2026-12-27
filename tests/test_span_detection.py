@@ -376,3 +376,55 @@ def test_postprocess_and_significance():
     sig_rt = paired_bootstrap_ragtruth(rt_base, rt_cand, thr_base=0.5, thr_cand=0.5, n_boot=200, seed=42)
     assert sig_rt["delta"] > 0 and sig_rt["p_one_sided"] < 0.05
 
+
+def test_intra_word_consistency_and_msd():
+    from src.span_detection.losses import IntraWordConsistencyLoss
+
+    loss_fn = IntraWordConsistencyLoss()
+    # Single-subword words only -> 0.0
+    l_single = torch.tensor([[1.0, -1.0, 2.0, -2.0]], requires_grad=True)
+    w_single = torch.tensor([[0, 1, 2, 3]])
+    m_single = torch.ones(1, 4, dtype=torch.bool)
+    assert loss_fn(l_single, w_single, m_single).item() == 0.0
+
+    # Identical logits within multi-subword group -> 0.0
+    l_same = torch.tensor([[2.0, 2.0, -1.0, -1.0]], requires_grad=True)
+    w_pair = torch.tensor([[0, 0, 1, 1]])
+    assert loss_fn(l_same, w_pair, m_single).item() == pytest.approx(0.0, abs=1e-7)
+
+    # Differing logits inside same word -> positive finite loss with finite grads
+    l_diff = torch.tensor([[3.0, -3.0, 0.0, 0.0]], requires_grad=True)
+    v = loss_fn(l_diff, w_pair, m_single)
+    assert v.item() > 0.0 and torch.isfinite(v)
+    v.backward()
+    assert torch.isfinite(l_diff.grad).all() and (l_diff.grad.abs().sum() > 0).item()
+
+    # CrossSpanMMBERT with MSD=5 & word_cons_weight=0.15 adds 0 parameters
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256, pad_token_id=0, cls_token_id=1, sep_token_id=2,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+        num_attention_heads=4, max_position_embeddings=64,
+    )
+    cfg_base = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, use_word_adapter=True, word_pre_ln=True, msd_samples=1, word_cons_weight=0.0)
+    cfg_msd = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, use_word_adapter=True, word_pre_ln=True, msd_samples=5, word_cons_weight=0.15)
+    m_base = CrossSpanMMBERT(cfg_base, dummy_backbone_config=dummy_cfg)
+    m_msd = CrossSpanMMBERT(cfg_msd, dummy_backbone_config=dummy_cfg)
+    assert m_msd.count_parameters()["added"] == m_base.count_parameters()["added"]
+
+    m_msd.train()
+    bsz, seq_len, t_a = 2, 24, 8
+    out = m_msd(
+        input_ids=torch.randint(0, 256, (bsz, seq_len)),
+        attention_mask=torch.ones(bsz, seq_len, dtype=torch.long),
+        role_ids=torch.cat([torch.zeros(bsz, 10, dtype=torch.long), torch.ones(bsz, 4, dtype=torch.long), torch.full((bsz, 10), 2, dtype=torch.long)], dim=1),
+        ans_gather_idx=torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a),
+        ans_gather_mask=torch.ones(bsz, t_a, dtype=torch.bool),
+        word_group_ids=torch.tensor([[0, 0, 1, 2, 2, 3, 4, 5], [0, 1, 1, 2, 3, 3, 4, 5]]),
+        token_labels=torch.zeros(bsz, t_a),
+    )
+    assert "word_cons" in out["loss_parts"]
+    assert torch.isfinite(out["loss"])
+    out["loss"].backward()
+    assert all((p.grad is None) or torch.isfinite(p.grad).all() for p in m_msd.parameters())
+
+

@@ -1,10 +1,10 @@
-"""Self-extracting Kaggle GPU dispatcher with 50s queued-retry loop & quota watchdog.
+"""Self-extracting Kaggle GPU dispatcher with wave execution, auto-promotion & anti-429 pacing.
 
 Packages `src/span_detection/`, `experiments/configs/`, and `split_manifest.json` into a
-single base64(tar.gz) payload inside `kaggle_job/run_kaggle.py`, pushes to Kaggle GPU
-(NvidiaL4 preferred, NvidiaTeslaT4 fallback), retries QUEUED kernels after 50s wait by
-deleting & re-pushing until RUNNING, monitors completion, and downloads ONLY JSON/JSONL
-results (never checkpoints or HF cache).
+single base64(tar.gz) payload inside `kaggle_job/run_kaggle.py` (or `.ipynb`), checks
+`kaggle quota`, paces `SaveKernel` calls (`50s` queue wait + `30s` post-delete wait),
+backs off immediately on HTTP 429 (never hammering), streams live logs, and downloads
+ONLY JSON/JSONL/log results (never checkpoints or HF cache).
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ import io
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import tarfile
@@ -25,6 +26,7 @@ from typing import Any
 
 
 QUOTA_EXIT_CODE = 42
+RATE_LIMIT_EXIT_CODE = 4
 DEFAULT_OWNER = "kingstar123"
 
 
@@ -38,7 +40,6 @@ def build_code_bundle_b64(repo_root: Path) -> tuple[str, int]:
     """Pack src/span_detection/, experiments/configs/, and split_manifest.json into base64(tar.gz)."""
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tf:
-        # Ensure src/__init__.py exists in archive
         src_init = repo_root / "src" / "__init__.py"
         if src_init.exists():
             tf.add(str(src_init), arcname="src/__init__.py")
@@ -74,6 +75,7 @@ import base64
 import io
 import json
 import os
+import queue
 import shutil
 import subprocess
 import sys
@@ -147,10 +149,7 @@ def ensure_packages() -> None:
 
     if pkgs:
         log(f"Installing missing/pinned packages: {{pkgs}}")
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-q", *pkgs],
-            check=True,
-        )
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", *pkgs], check=True)
 
 
 def detect_gpu() -> dict:
@@ -179,12 +178,18 @@ def prepare_data() -> None:
     env["PYTHONPATH"] = str(WORK_DIR)
     if not (ps_raw.exists() and rt_raw.exists()):
         log("Downloading raw PsiloQA & RAGTruth snapshots...")
-        subprocess.run([sys.executable, "-m", "src.span_detection.download_and_audit"], cwd=str(WORK_DIR), env=env, check=True)
+        subprocess.run(
+            [sys.executable, "-m", "src.span_detection.download_and_audit"],
+            cwd=str(WORK_DIR), env=env, check=True,
+        )
     ps_pilot = WORK_DIR / "data" / "eval" / "span_detection" / "psiloqa_train_pilot.jsonl"
     rt_pilot = WORK_DIR / "data" / "eval" / "span_detection" / "ragtruth_train_pilot.jsonl"
     if not (ps_pilot.exists() and rt_pilot.exists()):
         log("Preparing deterministic anti-leakage splits...")
-        subprocess.run([sys.executable, "-m", "src.span_detection.data"], cwd=str(WORK_DIR), env=env, check=True)
+        subprocess.run(
+            [sys.executable, "-m", "src.span_detection.data"],
+            cwd=str(WORK_DIR), env=env, check=True,
+        )
     log("Data ready.")
 
 
@@ -195,6 +200,52 @@ def prefetch_backbone(backbone_name: str = "jhu-clsp/mmBERT-base") -> None:
     AutoTokenizer.from_pretrained(backbone_name, use_fast=True)
     AutoModel.from_pretrained(backbone_name, attn_implementation="sdpa")
     log(f"Backbone {{backbone_name}} cached cleanly.")
+
+
+def _primary_metric_from_json(path: Path, dataset: str) -> float:
+    d = json.loads(path.read_text(encoding="utf-8"))
+    bv = d.get("best_val") or d.get("final_val") or {{}}
+    td = bv.get("tuned_dev", {{}})
+    if dataset == "psiloqa":
+        return float(td.get("mean_iou", -1.0))
+    return float(td.get("span_f1", -1.0))
+
+
+def resolve_job_config(job: dict, completed_by_tag: dict) -> dict:
+    """Resolve auto_select_from jobs using completed prior-wave dev JSONs."""
+    if not job.get("auto_select_from"):
+        return job
+    ds = job["dataset"]
+    rank = int(job.get("select_rank", 0))
+    candidates = []
+    for src_tag in job["auto_select_from"]:
+        rec = completed_by_tag.get(src_tag)
+        if not rec or not rec.get("has_json"):
+            continue
+        p = RESULTS_DIR / f"{{src_tag}}.json"
+        if not p.exists():
+            continue
+        try:
+            score = _primary_metric_from_json(p, ds)
+            candidates.append((score, src_tag, rec["config"], rec.get("layer_lr_decay")))
+        except Exception as exc:
+            log(f"Auto-select skip {{src_tag}}: {{exc}}")
+    candidates.sort(key=lambda x: x[0], reverse=True)
+    resolved = dict(job)
+    if len(candidates) > rank:
+        sc, src_tag, cfg_path, llrd = candidates[rank]
+        resolved["config"] = cfg_path
+        if llrd is not None:
+            resolved["layer_lr_decay"] = llrd
+        resolved["selected_from"] = src_tag
+        resolved["selected_score"] = round(sc * 100, 3)
+        log(f"AUTO-SELECT {{job['tag']}} rank={{rank}} -> {{src_tag}} ({{cfg_path}}, dev={{sc*100:.2f}}%, llrd={{llrd}})")
+    else:
+        fb = job.get("fallback_config") or job.get("config")
+        resolved["config"] = fb
+        resolved["selected_from"] = "fallback"
+        log(f"AUTO-SELECT {{job['tag']}} rank={{rank}} fallback -> {{fb}}")
+    return resolved
 
 
 def run_one_job(job: dict, gpu_id: int | None, default_bs: int, default_ga: int) -> dict:
@@ -226,7 +277,7 @@ def run_one_job(job: dict, gpu_id: int | None, default_bs: int, default_ga: int)
         env["CUDA_VISIBLE_DEVICES"] = str(gpu_id)
 
     t0 = time.time()
-    log(f"START [gpu={{gpu_id}}] {{tag}}: {{' '.join(cmd[2:])}}")
+    log(f"START [wave={{job.get('wave', 1)}} gpu={{gpu_id}}] {{tag}}: cfg={{job['config']}} mode={{job.get('mode', 'pilot')}}")
     log_file = RESULTS_DIR / f"{{tag}}.log"
     with log_file.open("w", encoding="utf-8") as lf:
         proc = subprocess.run(cmd, cwd=str(WORK_DIR), env=env, stdout=lf, stderr=subprocess.STDOUT)
@@ -234,9 +285,12 @@ def run_one_job(job: dict, gpu_id: int | None, default_bs: int, default_ga: int)
 
     summary = {{
         "tag": tag,
+        "wave": int(job.get("wave", 1)),
         "dataset": job["dataset"],
         "mode": job.get("mode", "pilot"),
         "config": job["config"],
+        "layer_lr_decay": job.get("layer_lr_decay"),
+        "selected_from": job.get("selected_from"),
         "gpu_id": gpu_id,
         "rc": proc.returncode,
         "elapsed_sec": dt,
@@ -256,12 +310,13 @@ def run_one_job(job: dict, gpu_id: int | None, default_bs: int, default_ga: int)
             summary["best_epoch"] = d.get("best_epoch")
             summary["fuse_alpha"] = bv.get("fuse_alpha")
             summary["peak_vram_gb"] = d.get("peak_vram_gb")
+            summary["layer_lr_decay"] = d.get("layer_lr_decay")
         except Exception as exc:
             summary["parse_err"] = str(exc)
     else:
         tail = log_file.read_text(encoding="utf-8", errors="ignore")[-1200:]
         log(f"FAIL {{tag}} (rc={{proc.returncode}}, {{dt}}s) tail:\\n{{tail}}")
-    log(f"DONE  [gpu={{gpu_id}}] {{tag}} rc={{proc.returncode}} t={{dt}}s best={{summary.get('best_metric')}}% tok={{summary.get('tok_metric')}}% alpha={{summary.get('fuse_alpha')}}")
+    log(f"DONE  [wave={{summary['wave']}} gpu={{gpu_id}}] {{tag}} rc={{proc.returncode}} t={{dt}}s best={{summary.get('best_metric')}}% tok={{summary.get('tok_metric')}}% alpha={{summary.get('fuse_alpha')}}")
     return summary
 
 
@@ -270,44 +325,57 @@ def main() -> None:
     extract_bundle()
     ensure_packages()
     hw = detect_gpu()
+    if hw["n_gpu"] == 0:
+        log("FATAL: No CUDA GPU attached (n_gpu=0). Aborting immediately with exit code 99.")
+        sys.exit(99)
     prepare_data()
     prefetch_backbone()
 
     is_t4 = "T4" in hw["gpu_name"].upper()
     default_bs = 4 if is_t4 else 8
     default_ga = 4 if is_t4 else 2
-    # Use 2 parallel workers on dual-T4 when running multiple jobs
-    max_workers = 2 if (is_t4 and hw["n_gpu"] >= 2 and len(JOBS) >= 2) else 1
-    log(f"Dispatching {{len(JOBS)}} jobs with max_workers={{max_workers}} (default bs={{default_bs}}, ga={{default_ga}})")
+
+    waves: dict[int, list[dict]] = {{}}
+    for j in JOBS:
+        w = int(j.get("wave", 1))
+        waves.setdefault(w, []).append(j)
 
     manifest_path = RESULTS_DIR / "run_manifest.json"
     completed = []
+    completed_by_tag = {{}}
 
-    if max_workers == 1:
-        for job in JOBS:
-            res = run_one_job(job, 0 if hw["n_gpu"] > 0 else None, default_bs, default_ga)
-            completed.append(res)
-            manifest_path.write_text(json.dumps({{"hardware": hw, "jobs": completed}}, indent=2), encoding="utf-8")
-    else:
-        import queue
-        gpu_q = queue.Queue()
-        gpu_q.put(0)
-        gpu_q.put(1)
+    for wave_id in sorted(waves.keys()):
+        raw_wave_jobs = waves[wave_id]
+        wave_jobs = [resolve_job_config(j, completed_by_tag) for j in raw_wave_jobs]
+        max_workers = 2 if (is_t4 and hw["n_gpu"] >= 2 and len(wave_jobs) >= 2) else 1
+        log(f"=== WAVE {{wave_id}}: {{len(wave_jobs)}} jobs, max_workers={{max_workers}} (bs={{default_bs}}, ga={{default_ga}}) ===")
 
-        def _worker(job: dict) -> dict:
-            gid = gpu_q.get()
-            try:
-                return run_one_job(job, gid, default_bs, default_ga)
-            finally:
-                gpu_q.put(gid)
-
-        with ThreadPoolExecutor(max_workers=max_workers) as pool:
-            futs = [pool.submit(_worker, j) for j in JOBS]
-            for fut in as_completed(futs):
-                res = fut.result()
+        if max_workers == 1:
+            for job in wave_jobs:
+                res = run_one_job(job, 0, default_bs, default_ga)
                 completed.append(res)
-                with _LOCK:
-                    manifest_path.write_text(json.dumps({{"hardware": hw, "jobs": completed}}, indent=2), encoding="utf-8")
+                completed_by_tag[res["tag"]] = res
+                manifest_path.write_text(json.dumps({{"hardware": hw, "jobs": completed}}, indent=2), encoding="utf-8")
+        else:
+            gpu_q = queue.Queue()
+            gpu_q.put(0)
+            gpu_q.put(1)
+
+            def _worker(job: dict) -> dict:
+                gid = gpu_q.get()
+                try:
+                    return run_one_job(job, gid, default_bs, default_ga)
+                finally:
+                    gpu_q.put(gid)
+
+            with ThreadPoolExecutor(max_workers=max_workers) as pool:
+                futs = [pool.submit(_worker, j) for j in wave_jobs]
+                for fut in as_completed(futs):
+                    res = fut.result()
+                    completed.append(res)
+                    completed_by_tag[res["tag"]] = res
+                    with _LOCK:
+                        manifest_path.write_text(json.dumps({{"hardware": hw, "jobs": completed}}, indent=2), encoding="utf-8")
 
     ok = sum(1 for r in completed if r["rc"] == 0 and r["has_json"])
     log(f"ALL_JOBS_DONE: {{ok}}/{{len(JOBS)}} succeeded.")
@@ -326,8 +394,31 @@ def _run_cli(cmd: list[str], timeout: int = 120) -> tuple[int, str]:
     return proc.returncode, out.strip()
 
 
+def _check_gpu_quota() -> float | None:
+    """Return remaining GPU hours via `kaggle quota --format json`, or None if unavailable."""
+    rc, out = _run_cli(["uv", "run", "kaggle", "quota", "--format", "json"], timeout=30)
+    if rc != 0 or not out:
+        return None
+    try:
+        data = json.loads(out)
+        rows = data if isinstance(data, list) else data.get("quotas", data.get("resources", []))
+        for row in rows:
+            name = str(row.get("resource", row.get("name", ""))).upper()
+            if name == "GPU":
+                rem_raw = str(row.get("remaining", "")).replace("h", "").strip()
+                return float(rem_raw)
+    except Exception:
+        pass
+    # Fallback plain-text parse
+    for line in out.splitlines():
+        if line.strip().upper().startswith("GPU"):
+            m = re.findall(r"([0-9]+\.[0-9]+)h", line)
+            if len(m) >= 2:
+                return float(m[1])
+    return None
+
+
 def _fetch_raw_status(owner: str, slug: str) -> dict[str, Any]:
-    """Query Kaggle REST API for detailed status + failureMessage if token is available."""
     token = os.environ.get("KAGGLE_API_TOKEN", "")
     if not token:
         return {}
@@ -343,14 +434,19 @@ def _fetch_raw_status(owner: str, slug: str) -> dict[str, Any]:
 def _is_quota_error(text: str) -> bool:
     low = text.lower()
     keywords = (
-        "quota",
         "maximum weekly gpu",
         "gpu quota",
         "out of gpu",
         "exceeded your gpu",
         "weekly limit",
+        "weekly gpu quota",
     )
     return any(k in low for k in keywords)
+
+
+def _is_rate_limit_error(text: str) -> bool:
+    low = text.lower()
+    return ("429" in low) or ("too many requests" in low) or ("rate limit" in low)
 
 
 def _delete_kernel(ref: str) -> None:
@@ -373,6 +469,15 @@ def _status_str(ref: str, owner: str, slug: str) -> tuple[str, str]:
     return status.upper(), out
 
 
+def _print_live_log_tail(ref: str, n_lines: int = 6) -> None:
+    rc, out = _run_cli(["uv", "run", "kaggle", "kernels", "logs", ref], timeout=45)
+    if rc == 0 and out.strip():
+        lines = [ln for ln in out.splitlines() if ln.strip()]
+        tail = lines[-n_lines:]
+        for ln in tail:
+            print(f"    | {ln[:180]}", flush=True)
+
+
 def _monitor_and_pull(
     active_ref: str,
     active_slug: str,
@@ -385,19 +490,24 @@ def _monitor_and_pull(
     repo_root = Path.cwd()
     st = initial_status
     waited = 0
+    poll_count = 0
     while "RUNNING" in st or "QUEUED" in st:
         if waited >= monitor_max_sec:
             print(f"[STILL_RUNNING] {active_ref}: {st} after {waited}s — call --resume_ref {active_ref}", flush=True)
             return 3
         time.sleep(run_poll_sec)
         waited += run_poll_sec
+        poll_count += 1
         st, msg = _status_str(active_ref, owner, active_slug)
         print(f"  [monitor {waited:03d}s] {active_ref}: {st}", flush=True)
+        if poll_count % 2 == 0 and "RUNNING" in st:
+            _print_live_log_tail(active_ref, n_lines=6)
         if _is_quota_error(msg):
             print(f"[QUOTA_EXHAUSTED] during run: {msg}", flush=True)
             return QUOTA_EXIT_CODE
 
     print(f"[TERMINAL] {active_ref}: {st}", flush=True)
+    _print_live_log_tail(active_ref, n_lines=10)
     pull_dir = repo_root / "kaggle_outputs" / active_slug
     pull_dir.mkdir(parents=True, exist_ok=True)
     rc_out, out_msg = _run_cli(
@@ -418,12 +528,28 @@ def _monitor_and_pull(
             copied += 1
     print(f"[copied] {copied} result/pred/log files -> {out_dir}", flush=True)
     state_file = out_dir / "active_kernel.json"
-    if state_file.exists():
-        state_file.write_text(
-            json.dumps({"ref": active_ref, "slug": active_slug, "status": st, "copied": copied}, indent=2),
-            encoding="utf-8",
-        )
+    state_file.write_text(
+        json.dumps({"ref": active_ref, "slug": active_slug, "status": st, "copied": copied}, indent=2),
+        encoding="utf-8",
+    )
     return 0 if "COMPLETE" in st and copied > 0 else 1
+
+
+def _write_code_file(job_dir: Path, script_text: str, kernel_type: str) -> str:
+    if kernel_type == "notebook":
+        import nbformat as nbf
+        nb = nbf.v4.new_notebook()
+        nb.metadata = {
+            "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
+            "language_info": {"name": "python"},
+        }
+        nb.cells = [nbf.v4.new_code_cell(script_text)]
+        code_file = "run_kaggle.ipynb"
+        nbf.write(nb, str(job_dir / code_file))
+        return code_file
+    code_file = "run_kaggle.py"
+    (job_dir / code_file).write_text(script_text, encoding="utf-8")
+    return code_file
 
 
 def dispatch_and_monitor(
@@ -431,16 +557,23 @@ def dispatch_and_monitor(
     slug_base: str,
     out_dir: Path,
     accelerator: str = "auto",
+    kernel_type: str = "script",
     queue_wait_sec: int = 50,
+    post_delete_wait_sec: int = 30,
     poll_interval_sec: int = 5,
     run_poll_sec: int = 30,
-    max_attempts: int = 8,
+    max_attempts: int = 4,
     attempt_offset: int = 0,
     monitor_max_sec: int = 420,
     timeout_sec: int | None = None,
     owner: str = DEFAULT_OWNER,
 ) -> int:
-    import signal
+    rem_gpu = _check_gpu_quota()
+    if rem_gpu is not None:
+        print(f"[quota] GPU remaining: {rem_gpu:.2f}h", flush=True)
+        if rem_gpu <= 0.05:
+            print("[QUOTA_EXHAUSTED] remaining GPU quota <= 0.05h", flush=True)
+            return QUOTA_EXIT_CODE
 
     repo_root = Path.cwd()
     job_dir = repo_root / "kaggle_job"
@@ -448,14 +581,15 @@ def dispatch_and_monitor(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     bundle_b64, raw_bytes = build_code_bundle_b64(repo_root)
-    print(f"[bundle] packed {raw_bytes/1024:.1f} KB tar.gz ({len(bundle_b64)/1024:.1f} KB b64)", flush=True)
+    print(f"[bundle] packed {raw_bytes/1024:.1f} KB tar.gz ({len(bundle_b64)/1024:.1f} KB b64) type={kernel_type}", flush=True)
 
     script_text = _render_kaggle_script(bundle_b64, jobs, slug_base)
-    (job_dir / "run_kaggle.py").write_text(script_text, encoding="utf-8")
+    code_file = _write_code_file(job_dir, script_text, kernel_type)
 
     base = _sanitize_slug(slug_base)
-    # Standard Kaggle GPU accounts run NvidiaTeslaT4 (T4 x2); avoid wasting attempts on NvidiaL4
-    acc_cycle = ["NvidiaTeslaT4"] if accelerator == "auto" else [accelerator]
+    acc_cycle: list[str | None] = (
+        ["NvidiaTeslaT4", None] if accelerator == "auto" else [accelerator]
+    )
 
     queued_ref: dict[str, str | None] = {"ref": None}
 
@@ -477,14 +611,15 @@ def dispatch_and_monitor(
     for local_idx in range(1, max_attempts + 1):
         attempt = attempt_offset + local_idx
         acc = acc_cycle[(attempt - 1) % len(acc_cycle)]
+        acc_label = acc or "default-gpu"
         slug = f"{base}-r{attempt}"
         ref = f"{owner}/{slug}"
-        meta = {
+        meta: dict[str, Any] = {
             "id": ref,
             "title": slug,
-            "code_file": "run_kaggle.py",
+            "code_file": code_file,
             "language": "python",
-            "kernel_type": "script",
+            "kernel_type": kernel_type,
             "is_private": True,
             "enable_gpu": True,
             "enable_tpu": False,
@@ -495,21 +630,23 @@ def dispatch_and_monitor(
         }
         (job_dir / "kernel-metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
 
-        push_cmd = [
-            "uv", "run", "kaggle", "kernels", "push",
-            "-p", str(job_dir),
-            "--accelerator", acc,
-        ]
+        push_cmd = ["uv", "run", "kaggle", "kernels", "push", "-p", str(job_dir)]
+        if acc is not None:
+            push_cmd += ["--accelerator", acc]
         if timeout_sec is not None:
             push_cmd += ["-t", str(timeout_sec)]
+
         rc, out = _run_cli(push_cmd, timeout=90)
-        print(f"[attempt {attempt} ({local_idx}/{max_attempts})] push {ref} ({acc}) -> rc={rc}: {out[:200]}", flush=True)
+        print(f"[attempt {attempt} ({local_idx}/{max_attempts})] push {ref} ({acc_label}/{kernel_type}) -> rc={rc}: {out[:200]}", flush=True)
 
         if rc != 0:
             if _is_quota_error(out):
                 print(f"[QUOTA_EXHAUSTED] detected on push: {out}", flush=True)
                 return QUOTA_EXIT_CODE
-            time.sleep(8)
+            if _is_rate_limit_error(out):
+                print(f"[RATE_LIMITED_429] stopping immediately to respect Kaggle SaveKernel cooldown: {out[:240]}", flush=True)
+                return RATE_LIMIT_EXIT_CODE
+            time.sleep(15)
             continue
 
         queued_ref["ref"] = ref
@@ -520,7 +657,7 @@ def dispatch_and_monitor(
             time.sleep(max(0.5, min(poll_interval_sec, remaining)))
             elapsed = time.monotonic() - t_push
             st, msg = _status_str(ref, owner, slug)
-            print(f"  [queue {elapsed:04.1f}/{queue_wait_sec}s] {ref} ({acc}): {st}", flush=True)
+            print(f"  [queue {elapsed:04.1f}/{queue_wait_sec}s] {ref} ({acc_label}): {st}", flush=True)
             if _is_quota_error(msg):
                 print(f"[QUOTA_EXHAUSTED] detected in status: {msg}", flush=True)
                 _delete_kernel(ref)
@@ -539,13 +676,14 @@ def dispatch_and_monitor(
             queued_ref["ref"] = None
             active_ref = ref
             active_slug = slug
-            active_acc = acc
+            active_acc = acc_label
             break
 
         _delete_kernel(ref)
         queued_ref["ref"] = None
-        if local_idx < max_attempts:
-            time.sleep(2)
+        if local_idx < max_attempts and post_delete_wait_sec > 0:
+            print(f"  [pace] waiting {post_delete_wait_sec}s post-delete before next push...", flush=True)
+            time.sleep(post_delete_wait_sec)
 
     if active_ref is None or active_slug is None:
         print(f"[NOT_ACQUIRED] No RUNNING GPU in batch (offset={attempt_offset}, attempts={max_attempts}).", flush=True)
@@ -553,10 +691,10 @@ def dispatch_and_monitor(
 
     state_file = out_dir / "active_kernel.json"
     state_file.write_text(
-        json.dumps({"ref": active_ref, "slug": active_slug, "acc": active_acc, "status": terminal_early}, indent=2),
+        json.dumps({"ref": active_ref, "slug": active_slug, "acc": active_acc, "kernel_type": kernel_type, "status": terminal_early}, indent=2),
         encoding="utf-8",
     )
-    print(f"[ACQUIRED] {active_ref} on {active_acc} (status={terminal_early})", flush=True)
+    print(f"[ACQUIRED] {active_ref} on {active_acc} ({kernel_type}, status={terminal_early})", flush=True)
     return _monitor_and_pull(
         active_ref=active_ref,
         active_slug=active_slug,
@@ -570,16 +708,18 @@ def dispatch_and_monitor(
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--jobs_json", type=str, default=None, help="Path to JSON list of job dicts")
-    parser.add_argument("--slug", type=str, default=None, help="Base Kaggle kernel slug")
-    parser.add_argument("--out_dir", type=str, required=True, help="Local directory for JSON/JSONL outputs")
-    parser.add_argument("--accelerator", type=str, default="auto", choices=["auto", "NvidiaL4", "NvidiaTeslaT4"])
+    parser.add_argument("--jobs_json", type=str, default=None)
+    parser.add_argument("--slug", type=str, default=None)
+    parser.add_argument("--out_dir", type=str, required=True)
+    parser.add_argument("--accelerator", type=str, default="auto", choices=["auto", "NvidiaTeslaT4", "NvidiaL4"])
+    parser.add_argument("--kernel_type", type=str, default="script", choices=["script", "notebook"])
     parser.add_argument("--queue_wait", type=int, default=50)
-    parser.add_argument("--max_attempts", type=int, default=8)
+    parser.add_argument("--post_delete_wait", type=int, default=30)
+    parser.add_argument("--max_attempts", type=int, default=4)
     parser.add_argument("--attempt_offset", type=int, default=0)
     parser.add_argument("--monitor_max_sec", type=int, default=420)
     parser.add_argument("--timeout", type=int, default=None)
-    parser.add_argument("--resume_ref", type=str, default=None, help="Resume monitoring/downloading an existing kernel ref")
+    parser.add_argument("--resume_ref", type=str, default=None)
     parser.add_argument("--dry_run", action="store_true")
     args = parser.parse_args()
 
@@ -605,7 +745,9 @@ def main() -> None:
     jobs = json.loads(Path(args.jobs_json).read_text(encoding="utf-8"))
     if args.dry_run:
         bundle_b64, raw_bytes = build_code_bundle_b64(Path.cwd())
-        print(f"DRY RUN OK: {len(jobs)} jobs, bundle={raw_bytes/1024:.1f} KB tar.gz ({len(bundle_b64)/1024:.1f} KB b64)")
+        src = _render_kaggle_script(bundle_b64, jobs, args.slug)
+        compile(src, "run_kaggle.py", "exec")
+        print(f"DRY RUN OK: {len(jobs)} jobs, bundle={raw_bytes/1024:.1f} KB tar.gz ({len(bundle_b64)/1024:.1f} KB b64), script={len(src)/1024:.1f} KB")
         return
 
     rc = dispatch_and_monitor(
@@ -613,7 +755,9 @@ def main() -> None:
         slug_base=args.slug,
         out_dir=out_dir,
         accelerator=args.accelerator,
+        kernel_type=args.kernel_type,
         queue_wait_sec=args.queue_wait,
+        post_delete_wait_sec=args.post_delete_wait,
         max_attempts=args.max_attempts,
         attempt_offset=args.attempt_offset,
         monitor_max_sec=args.monitor_max_sec,

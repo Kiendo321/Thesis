@@ -27,6 +27,7 @@ from src.span_detection.losses import (
     CounterfactualContextSwapLoss,
     DifferentiableSoftIoULoss,
     FocalBCEWithLogitsLoss,
+    IntraWordConsistencyLoss,
     ResponseGateBCELoss,
 )
 
@@ -60,6 +61,8 @@ class CrossSpanConfig:
     use_cf_loss: bool = False
     cf_weight: float = 0.2
     cf_margin: float = 0.4
+    word_cons_weight: float = 0.0
+    msd_samples: int = 1
     head_dropout: float = 0.1
     max_answer_len: int = 512
 
@@ -347,6 +350,7 @@ class CrossSpanMMBERT(nn.Module):
         self.biaffine_loss_fn = BoundedBiaffineSpanFocalLoss(gamma=cfg.biaffine_focal_gamma) if cfg.use_biaffine else None
         self.resp_loss_fn = ResponseGateBCELoss() if cfg.use_response_gate else None
         self.cf_loss_fn = CounterfactualContextSwapLoss(margin=cfg.cf_margin) if cfg.use_cf_loss else None
+        self.word_cons_loss_fn = IntraWordConsistencyLoss() if cfg.word_cons_weight > 0.0 else None
 
     def enable_gradient_checkpointing(self) -> None:
         if hasattr(self.backbone, "gradient_checkpointing_enable"):
@@ -407,7 +411,13 @@ class CrossSpanMMBERT(nn.Module):
             h_ans = self.word_adapter(h_ans, word_group_ids)
 
         h_drop = self.head_drop(h_ans)
-        tok_logits = self.token_head(h_drop).squeeze(-1)  # (B, T_A)
+        if self.training and self.cfg.msd_samples > 1:
+            tok_logits = torch.stack(
+                [self.token_head(self.head_drop(h_ans)).squeeze(-1) for _ in range(self.cfg.msd_samples)],
+                dim=0,
+            ).mean(dim=0)
+        else:
+            tok_logits = self.token_head(h_drop).squeeze(-1)  # (B, T_A)
         tok_probs = torch.sigmoid(tok_logits.detach().float())
 
         result: dict[str, torch.Tensor] = {
@@ -499,6 +509,12 @@ class CrossSpanMMBERT(nn.Module):
                 l_cf = self.cf_loss_fn(tok_logits, cf_logits, token_labels, ans_gather_mask)
                 loss = loss + self.cfg.cf_weight * l_cf
                 loss_parts["cf"] = l_cf.detach()
+
+            if self.word_cons_loss_fn is not None and word_group_ids is not None:
+                wc_logits = fused_logits if fused_logits is not None else tok_logits
+                l_wc = self.word_cons_loss_fn(wc_logits, word_group_ids, ans_gather_mask)
+                loss = loss + self.cfg.word_cons_weight * l_wc
+                loss_parts["word_cons"] = l_wc.detach()
 
             result["loss"] = loss
             result["loss_parts"] = loss_parts
