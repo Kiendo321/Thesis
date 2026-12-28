@@ -1,0 +1,113 @@
+{
+  "benchmark": "psiloqa_test",
+  "n_samples": 2897,
+  "model_id": "s-nlp/modernbert-base-psiloqa",
+  "params": 149606402,
+  "psiloqa_repo_commit": "95233ae",
+  "lettucedetect_repo_commit": "af01c27",
+  "threshold": 0.5,
+  "max_length": 4096,
+  "truncated_samples": 4,
+  "sanity_check": {
+    "n_samples": 30,
+    "with_wiki_passage": {
+      "mean_iou": 61.2144,
+      "mean_ap": 79.8217,
+      "en_iou": 83.0993,
+      "en_ap": 93.8466,
+      "truncated": 0
+    },
+    "no_wiki_passage": {
+      "mean_iou": 61.65,
+      "mean_ap": 79.0953,
+      "en_iou": 83.9383,
+      "en_ap": 93.6158,
+      "truncated": 0
+    }
+  },
+  "selected_prompt_format": "WITH wiki_passage (wiki_passage + '\\n\\n' + question)",
+  "device": "cuda",
+  "peak_vram_gb": 1.123,
+  "elapsed_sec": 92.2,
+  "overall": {
+    "mean_14lang_iou": 39.5187,
+    "mean_14lang_ap": 51.9695,
+    "ap_minus_iou": 12.4508,
+    "en_iou": 63.9665,
+    "en_ap": 75.4077,
+    "weak4_iou": 34.7634,
+    "short_span_frag_rate": 1.7552
+  },
+  "per_lang": {
+    "ar": {
+      "n": 100,
+      "iou": 36.0207,
+      "ap": 44.8744
+    },
+    "ca": {
+      "n": 100,
+      "iou": 35.9741,
+      "ap": 52.2858
+    },
+    "cs": {
+      "n": 100,
+      "iou": 36.5287,
+      "ap": 45.9059
+    },
+    "de": {
+      "n": 100,
+      "iou": 23.615,
+      "ap": 48.8713
+    },
+    "en": {
+      "n": 1098,
+      "iou": 63.9665,
+      "ap": 75.4077
+    },
+    "es": {
+      "n": 100,
+      "iou": 48.3659,
+      "ap": 67.1569
+    },
+    "eu": {
+      "n": 100,
+      "iou": 33.8252,
+      "ap": 43.2887
+    },
+    "fa": {
+      "n": 100,
+      "iou": 22.4732,
+      "ap": 34.0731
+    },
+    "fi": {
+      "n": 200,
+      "iou": 55.5685,
+      "ap": 46.9918
+    },
+    "fr": {
+      "n": 100,
+      "iou": 45.0848,
+      "ap": 56.3109
+    },
+    "hi": {
+      "n": 300,
+      "iou": 43.3441,
+      "ap": 43.2811
+    },
+    "it": {
+      "n": 99,
+      "iou": 42.2857,
+      "ap": 57.0005
+    },
+    "sv": {
+      "n": 100,
+      "iou": 32.8813,
+      "ap": 68.1303
+    },
+    "zh": {
+      "n": 300,
+      "iou": 33.3285,
+      "ap": 43.9951
+    }
+  }
+}

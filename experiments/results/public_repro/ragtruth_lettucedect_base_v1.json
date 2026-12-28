@@ -1,0 +1,74 @@
+{
+  "benchmark": "ragtruth_test",
+  "n_samples": 2700,
+  "model_id": "KRLabsOrg/lettucedect-base-modernbert-en-v1",
+  "params": 149606402,
+  "evaluator_repo": "KRLabsOrg/LettuceDetect",
+  "evaluator_commit": "af01c27",
+  "prompt_format": "ParticleMedia/RAGTruth verbatim source['prompt']",
+  "max_length": 4096,
+  "batch_size_example_level": 8,
+  "device": "cuda",
+  "peak_vram_gb": 1.657,
+  "elapsed_sec": 708.0,
+  "example_level": {
+    "overall": {
+      "n": 2700,
+      "precision": 76.6416,
+      "recall": 75.5037,
+      "f1": 76.0684,
+      "auroc": 88.856
+    },
+    "per_task": {
+      "Data2txt": {
+        "n": 900,
+        "precision": 89.3048,
+        "recall": 86.5285,
+        "f1": 87.8947,
+        "auroc": 90.3771
+      },
+      "QA": {
+        "n": 900,
+        "precision": 60.6383,
+        "recall": 71.25,
+        "f1": 65.5172,
+        "auroc": 90.0498
+      },
+      "Summary": {
+        "n": 900,
+        "precision": 53.8889,
+        "recall": 47.549,
+        "f1": 50.5208,
+        "auroc": 75.5965
+      }
+    }
+  },
+  "char_level_span": {
+    "overall": {
+      "n": 2700,
+      "precision": 59.3526,
+      "recall": 52.0128,
+      "f1": 55.4408
+    },
+    "per_task": {
+      "Data2txt": {
+        "n": 900,
+        "precision": 58.2366,
+        "recall": 56.5713,
+        "f1": 57.3918
+      },
+      "QA": {
+        "n": 900,
+        "precision": 62.6332,
+        "recall": 60.401,
+        "f1": 61.4969
+      },
+      "Summary": {
+        "n": 900,
+        "precision": 52.9837,
+        "recall": 28.0807,
+        "f1": 36.7071
+      }
+    }
+  }
+}
