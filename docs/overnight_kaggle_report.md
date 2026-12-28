@@ -3,7 +3,7 @@
 > **Nhánh Git:** `exp/kaggle-overnight` (tách từ `main` `01766c2`)  
 > **Chi phí API:** `$0` (100% open-weight `jhu-clsp/mmBERT-base`, 1 backbone forward pass, tham số thêm ≤ 5%)  
 > **Bảo vệ dữ liệu:** Khóa cứng tập test chính thức (`PsiloQA test: 2,897`, `RAGTruth test: 2,700`). Không chỉnh sửa [`docs/proposal_draft.md`](proposal_draft.md).  
-> **Trạng thái:** Đang khởi chạy Round 0a (`crossspan-hc-r00-v3`).
+> **Trạng thái:** Đã hoàn tất **`mega1-v2-r1` (`18/18 rc=0`)**; **`mega2-ps-r1`** (`Full PsiloQA`) đã xong Wave 1 (`A0=62.164%`, `A1 v2=62.561%`) và đang chạy Wave 2 (`A3 v3`, ETA ~`05:05Z`). Đã vá lỗi `LayerMix` pre-`final_norm` + thêm `adaptive_logit` / `LME` / `detach` ở commit `978f554`.
 
 ---
 
@@ -26,13 +26,14 @@
 
 ---
 
-## 2. Hạ tầng v3 đã triển khai trước Round 0a
+## 2. Hạ tầng v3/v4 đã triển khai
 
-1. **`WordAwareResidualAdapter` (Pre-LN + LayerScale `0.01`):** Khắc phục hiện tượng post-LN không LayerScale làm xáo trộn đặc trưng tiền huấn luyện của `mmBERT-base` tại step 0.
-2. **Vectorized `BoundedBiaffineHead.max_pool_to_tokens`:** Chuyển vòng lặp đôi `O(W²)` sang `F.max_pool1d` theo chiều rộng `W`, cho kết quả khớp tuyệt đối (`atol=1e-6`).
-3. **Adaptive Residual Fusion Gate (`biaffine_fusion_mode: adaptive_residual`):** Thay phép trộn cứng `0.6*p_tok + 0.4*span_tok_probs` bằng cổng học được `tok_logits + alpha * g_t * (span_tok_probs - sigmoid(bias_offset))`, khởi tạo `alpha = 0.0` nên tại step 0 đầu ra **bảo toàn chính xác `tok_logits`**, đồng thời giám sát song song `0.5 * raw + 0.5 * fused` cho cả token loss và soft-IoU loss.
-4. **Counterfactual Context-Swap Loss (`L_CF`, 1 backbone pass):** Đảo ngữ cảnh trong batch (`torch.roll(seq_h.detach(), shifts=1, dims=0)`) để ép xác suất hallucination tăng tối thiểu `margin=0.4` trên các token vốn được hỗ trợ, không tốn thêm lượt forward qua backbone.
-5. **Đánh giá & Phân tích:** `train.py` ghi song song `tok_only` và `fused`, xuất `best_epoch` `dev_preds.jsonl`; thêm `postprocess.py` (nối khe 1 ký tự khoảng trắng + K-fold CV threshold), `significance.py` (paired bootstrap `n=1000, seed=42`), `plot_figures.py`, và `kaggle_dispatch.py` (self-extracting bundle, vòng thử lại `50s` khi `QUEUED`, fallback `NvidiaL4 → NvidiaTeslaT4` song song 2 GPU).
+1. **`WordAwareResidualAdapter` (Pre-LN + LayerScale `0.01`):** Bảo toàn đặc trưng tiền huấn luyện của `mmBERT-base` tại step 0.
+2. **Vectorized `BoundedBiaffineHead.max_pool_to_tokens` & `max_pool_logits_to_tokens`:** Chuyển vòng lặp đôi `O(W²)` sang `F.max_pool1d` theo chiều rộng `W` (`atol=1e-6`).
+3. **Adaptive Residual / Logit Fusion Gate (`adaptive_residual` & `adaptive_logit`):** Thay trộn cứng `0.6/0.4` bằng cổng học được; `v4` (`978f554`) bổ sung `adaptive_logit` + `fuse_alpha_lr_mult=20×` để khắc phục `fuse_alpha` bị kẹt sát `0`.
+4. **Counterfactual Context-Swap Loss (`L_CF`, 1 backbone pass):** Đảo ngữ cảnh trong batch (`torch.roll(seq_h.detach(), shifts=1, dims=0)`) không tốn thêm forward qua backbone.
+5. **Bản vá `v4` (`978f554`):** (a) Chuẩn hóa `backbone.final_norm` cho từng tầng trung gian trong `LayerMix` (sửa tràn `FP16` từ `abs_max≈7,400` → `32.90`); (b) Thêm `resp_lse_length_norm` (Log-Mean-Exp khử thiên lệch độ dài `ln(T_A)/τ`) và `detach_resp_lse`.
+6. **Đánh giá & Phân tích:** `train.py` (T4 native `FP16` gate), `postprocess.py` (nối khe 1 ký tự + K-fold CV threshold), `significance.py` (paired bootstrap `n=1000, seed=42`), `analyze_round.py`, `kaggle_dispatch.py` & `kaggle_multi_monitor.py`.
 
 ---
 
@@ -42,14 +43,42 @@
 | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- | :---: | :--- |
 | *ref* | `EXP-102` | RAGTruth pilot | `A1 v2` (RTX 5060) | `47.54%` | `47.54%` | `43.16%` | Summ=`29.11%`, Q75=`42.04%` | baseline | Mốc cần vượt |
 | *ref* | `EXP-104` | PsiloQA pilot | `A3 v2` (RTX 5060) | `51.82%` | — | `48.54%` | weak4=`41.01%`, frag=`3.24%` | baseline | Mốc cần vượt |
-
-*(Sẽ cập nhật ngay sau từng round hoàn tất trên Kaggle GPU.)*
+| `mega1` W1 | `EXP-106` | RAGTruth pilot | **`A3 v3` Adaptive (`3 ep`)** | **`48.64%`** | `48.64%` | `47.19%` | Ex=`76.06%`, Summ=`26.38%`, C_R=`36.48%` | **ACCEPT (pilot)** | `+1.10` vs `A1 v2`, `+6.85` vs `A3 v2` |
+| `mega1` W1 | `EXP-107` | RAGTruth pilot | `A4 v3` (+RespGate) | `44.84%` | `44.84%` | `40.44%` | Summ=`23.20%`, C_R=`29.58%` | negative | RespGate hại `RAGTruth` (`-3.81`, `p=0.002`) |
+| `mega1` W1 | `EXP-108` | RAGTruth pilot | `A5 v3` (`A4 + L_CF`) | `45.69%` | `45.70%` | `44.25%` | Summ=`26.34%`, C_R=`34.29%`, B_R=`53.59%` | keep signal | `L_CF` `+0.85` vs `A4 v3`, `def05 +3.81` |
+| `mega1` W1 | `EXP-106` | PsiloQA pilot | `A3 v3` Adaptive (`3 ep`) | `50.01%` | `50.01%` | `49.27%` | AP=`61.40%`, gap=`11.39`, **frag=`3.68%`** | tested | CV `per_lang=51.67%` |
+| `mega1` W1 | `EXP-107` | PsiloQA pilot | **`A4 v3` (+RespGate)** | **`52.30%`** | `52.30%` | `50.79%` | AP=`61.43%`, **gap=`9.14`**, weak4=`41.15%` | **ACCEPT (pilot)** | `+0.48` vs `A3 v2`; CV `per_lang=53.90%` |
+| `mega1` W1 | `EXP-108` | PsiloQA pilot | `A5 v3` (`A4 + L_CF`) | `52.23%` | `52.21%` | **`51.65%`** | **AP=`64.01%`**, frag=`7.51%` | keep signal | `L_CF` `+2.58` AP, `+0.86` def05 vs `A4 v3` |
+| `mega1` W2 | `EXP-109` | RAGTruth pilot | `A3 v3 msd_wc` (`LLRD=0.90`) | `41.54%` | `41.54%` | `33.85%` | Summ=`22.90%` | **PRUNED** | `-7.10` vs `A3 v3` (`LLRD=0.90` quá thấp) |
+| `mega1` W2 | `EXP-110` | RAGTruth pilot | `A4 v3 msd_wc` (`LLRD=0.90`) | `39.41%` | `39.41%` | `32.28%` | Summ=`23.50%` | **PRUNED** | `-5.43` vs `A4 v3` |
+| `mega1` W2 | `EXP-109` | PsiloQA pilot | `A3 v3 msd_wc` (`LLRD=0.90`) | `48.25%` | `48.25%` | `46.17%` | AP=`59.42%`, frag=`5.89%` | **PRUNED** | `-1.76` vs `A3 v3` |
+| `mega1` W2 | `EXP-110` | PsiloQA pilot | `A4 v3 msd_wc` (`LLRD=0.90`) | `49.49%` | `49.49%` | `48.13%` | AP=`60.59%`, frag=`8.54%` | **PRUNED** | `-2.81` vs `A4 v3` |
+| `mega1` W2 | `EXP-111/112` | Both pilots | `layermix` / `v4_calib` (bug) | `0.26%` / `14.95%` | same | — | `alpha=0.0` (skipped steps) | **BUG (fixed)** | Pre-`final_norm` overflow, đã sửa `978f554` |
+| `mega1` W3 | `EXP-101` | **RAGTruth FULL** | `A0` (BCE, `+769`, `3 ep`) | `57.28%` | `57.28%` | `52.35%` | Ex=`80.12%`, Summ=`33.11%`, Q75=`52.81%`, B_R=`59.38%` | **full baseline** | `ep=2/3`, `7,121s` |
+| `mega1` W3 | `EXP-102` | **RAGTruth FULL** | **`A1 v2` (Soft-IoU, `+769`)** | **`58.00%`** | `58.00%` | `55.36%` | **Summ=`35.23%`**, QA=`59.84%`, **C_R=`47.46%`**, B_R=`62.35%` | **ACCEPT (full champ)** | **`+0.73` vs `A0`, `+0` params!**, `ep=2/3` |
+| `mega1` W3 | `EXP-106` | **RAGTruth FULL** | `A3 v3` (`+7.72M`) | `56.54%` | `56.54%` | `54.83%` | Summ=`30.89%`, **B_R=`66.13%`** | negative (full) | `ep=1/3` overfit, nghịch đảo pilot→full |
+| `mega1` W3 | `EXP-108` | **RAGTruth FULL** | `A5 v3` (`+7.72M + L_CF`) | `57.16%` | `57.17%` | **`56.11%`** | **Ex=`80.61%`**, Summ=`30.32%`, B_R=`63.26%` | mixed (best cal.) | `+0.63` vs `A3 v3`, kỷ lục `def05` & `ExF1` |
+| `mega2` W1 | `EXP-101` | **PsiloQA FULL** | `A0` (BCE, `+769`, `3 ep`) | `62.164%` | `62.164%` | — | *(chờ pull `mega2`)* | full baseline | `12,335.3s` (`~3h26m`) |
+| `mega2` W1 | `EXP-102` | **PsiloQA FULL** | **`A1 v2` (Soft-IoU, `+769`)** | **`62.561%`** | `62.561%` | — | *(chờ pull `mega2`)* | **interim full champ** | **`+0.40` vs `A0`, `+0` params!**, `12,135.1s` |
 
 ---
 
-## 4. Kiểm định thống kê (Paired Bootstrap) & Hậu xử lý (Zero-GPU)
+## 4. Kiểm định thống kê (Paired Bootstrap `n=1000, seed=42`) & Hậu xử lý (5-Fold OOF CV)
 
-*(Sẽ cập nhật khi có `dev_preds.jsonl` từ Kaggle.)*
+| So sánh | Metric | Base | Cand | Delta | CI 95% | `p` (2-sided) | Ý nghĩa (`<0.05`) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `RAGTruth FULL`: `A1 v2` vs `A0` | Span-F1 | `57.28%` | `58.00%` | `+0.73` | `[-0.60, +2.00]` | `0.2737` | Chưa (1 seed) |
+| `RAGTruth FULL`: `A3 v3` vs `A0` | Span-F1 | `57.28%` | `56.54%` | `-0.74` | `[-2.49, +0.91]` | `0.4515` | Không |
+| `RAGTruth FULL`: `A3 v3` vs `A1 v2` | Span-F1 | `58.00%` | `56.54%` | `-1.47` | `[-3.09, +0.19]` | `0.0839` | Biên |
+| `RAGTruth FULL`: `A5 v3` vs `A0` | Span-F1 | `57.28%` | `57.16%` | `-0.11` | `[-1.93, +1.65]` | `0.9391` | Không |
+| `RAGTruth FULL`: `A5 v3` vs `A1 v2` | Span-F1 | `58.00%` | `57.16%` | `-0.84` | `[-2.53, +0.92]` | `0.3716` | Không |
+| `RAGTruth pilot`: `A3 v3` vs `A4 v3` | Span-F1 | `44.83%` | `48.64%` | **`+3.81`** | `[+2.16, +5.48]` | **`0.0020`** | **Có (`**`)** |
+| `RAGTruth pilot`: `A5 v3` vs `A4 v3` | Span-F1 | `44.83%` | `45.70%` | `+0.87` | `[-0.20, +2.15]` | `0.1578` | Chưa |
+| `PsiloQA pilot`: `A4 v3` vs `A3 v3` | Macro IoU | `50.01%` | `52.30%` | **`+2.28`** | `[+0.37, +4.09]` | **`0.0160`** | **Có (`*`)** |
+
+**Hậu xử lý không tốn GPU (5-fold OOF CV trên `mega1`):**
+- **`PsiloQA` per-language threshold calibration** tăng mạnh trên **cả 3** mô hình khỏe: `A3 v3` (`49.12% → 51.67%`, `+2.55`), **`A4 v3` (`52.30% → 53.90%`, `+1.60`)**, `A5 v3` (`52.24% → 53.25%`, `+1.01`).
+- **`bridge_gap=1`** giảm **một nửa** tỷ lệ đứt gãy span ngắn trên `PsiloQA` (`A4 v3`: **`9.28% → 4.71%`**, `IoU 52.30% → 52.62%`; `A5 v3`: **`7.51% → 4.12%`**, `IoU 52.24% → 52.47%`).
 
 ---
 

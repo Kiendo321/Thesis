@@ -3,27 +3,138 @@
   "base_commit": "01766c2",
   "rtx5060_reference": {
     "psiloqa_pilot": {
-      "A0": { "tuned_iou": 0.5085, "ap": 0.6379, "gap": 0.1293, "weak4": 0.4040, "frag": 0.0928 },
-      "A1_v2": { "tuned_iou": 0.5106, "ap": 0.6484, "gap": 0.1378, "weak4": 0.3976, "frag": 0.1105, "def05": 0.5031 },
-      "A2_v2": { "tuned_iou": 0.5018, "ep1_def05": 0.5158, "frag": 0.0368 },
-      "A3_v2": { "tuned_iou": 0.5182, "ap": 0.6330, "gap": 0.1148, "weak4": 0.4101, "frag": 0.0324 },
-      "A4_v2": { "tuned_iou": 0.5073, "ap": 0.6241, "gap": 0.1168, "weak4": 0.3922, "frag": 0.0398 }
+      "A0": {
+        "tuned_iou": 0.5085,
+        "ap": 0.6379,
+        "gap": 0.1293,
+        "weak4": 0.404,
+        "frag": 0.0928
+      },
+      "A1_v2": {
+        "tuned_iou": 0.5106,
+        "ap": 0.6484,
+        "gap": 0.1378,
+        "weak4": 0.3976,
+        "frag": 0.1105,
+        "def05": 0.5031
+      },
+      "A2_v2": {
+        "tuned_iou": 0.5018,
+        "ep1_def05": 0.5158,
+        "frag": 0.0368
+      },
+      "A3_v2": {
+        "tuned_iou": 0.5182,
+        "ap": 0.633,
+        "gap": 0.1148,
+        "weak4": 0.4101,
+        "frag": 0.0324
+      },
+      "A4_v2": {
+        "tuned_iou": 0.5073,
+        "ap": 0.6241,
+        "gap": 0.1168,
+        "weak4": 0.3922,
+        "frag": 0.0398
+      }
     },
     "ragtruth_pilot": {
-      "A0": { "tuned_f1": 0.4622, "def05": 0.3280, "ex_f1": 0.7153, "summ_f1": 0.2793, "q75_f1": 0.4030, "conflict_r": 0.3416, "baseless_r": 0.4742 },
-      "A1_v2": { "tuned_f1": 0.4754, "def05": 0.4316, "ex_f1": 0.7466, "summ_f1": 0.2911, "q75_f1": 0.4204, "conflict_r": 0.4033, "baseless_r": 0.5078 },
-      "A2_v2": { "tuned_f1": 0.4469, "def05": 0.3906, "ex_f1": 0.7321, "summ_f1": 0.2428, "q75_f1": 0.3573, "conflict_r": 0.3627, "baseless_r": 0.5249 },
-      "A3_v2": { "tuned_f1": 0.4179, "def05": 0.1872, "ex_f1": 0.7158, "summ_f1": 0.1925, "q75_f1": 0.3419, "conflict_r": 0.3100, "baseless_r": 0.5066 },
-      "A4_v2": { "tuned_f1": 0.4204, "def05": 0.2373, "ex_f1": 0.7407, "summ_f1": 0.2473, "q75_f1": 0.3251, "conflict_r": 0.2847, "baseless_r": 0.5405 }
+      "A0": {
+        "tuned_f1": 0.4622,
+        "def05": 0.328,
+        "ex_f1": 0.7153,
+        "summ_f1": 0.2793,
+        "q75_f1": 0.403,
+        "conflict_r": 0.3416,
+        "baseless_r": 0.4742
+      },
+      "A1_v2": {
+        "tuned_f1": 0.4754,
+        "def05": 0.4316,
+        "ex_f1": 0.7466,
+        "summ_f1": 0.2911,
+        "q75_f1": 0.4204,
+        "conflict_r": 0.4033,
+        "baseless_r": 0.5078
+      },
+      "A2_v2": {
+        "tuned_f1": 0.4469,
+        "def05": 0.3906,
+        "ex_f1": 0.7321,
+        "summ_f1": 0.2428,
+        "q75_f1": 0.3573,
+        "conflict_r": 0.3627,
+        "baseless_r": 0.5249
+      },
+      "A3_v2": {
+        "tuned_f1": 0.4179,
+        "def05": 0.1872,
+        "ex_f1": 0.7158,
+        "summ_f1": 0.1925,
+        "q75_f1": 0.3419,
+        "conflict_r": 0.31,
+        "baseless_r": 0.5066
+      },
+      "A4_v2": {
+        "tuned_f1": 0.4204,
+        "def05": 0.2373,
+        "ex_f1": 0.7407,
+        "summ_f1": 0.2473,
+        "q75_f1": 0.3251,
+        "conflict_r": 0.2847,
+        "baseless_r": 0.5405
+      }
     }
   },
   "champion_pilot": {
-    "ragtruth": { "name": "A1_v2 (RTX 5060 ref)", "span_f1": 0.4754, "config": "experiments/configs/span_a1_soft_iou.yaml" },
-    "psiloqa": { "name": "A3_v2 (RTX 5060 ref)", "mean_iou": 0.5182, "config": "experiments/configs/span_a3_word_biaffine.yaml" }
+    "ragtruth": {
+      "name": "A3_v3_adaptive (mega1)",
+      "span_f1": 0.48644,
+      "def05": 0.4719,
+      "config": "experiments/configs/span_a3_v3_adaptive.yaml",
+      "source": "mega1/r00_ragtruth_pilot_a3_v3.json"
+    },
+    "psiloqa": {
+      "name": "A4_v3_adaptive (mega1)",
+      "mean_iou": 0.52296,
+      "cv_per_lang_iou": 0.539,
+      "def05": 0.5079,
+      "config": "experiments/configs/span_a4_v3_adaptive.yaml",
+      "source": "mega1/r00_psiloqa_pilot_a4_v3.json"
+    }
   },
   "champion_full": {
-    "ragtruth": null,
-    "psiloqa": null
+    "ragtruth": {
+      "name": "A1_soft_iou_v2 (mega1)",
+      "span_f1": 0.58004,
+      "def05": 0.5536,
+      "summ_f1": 0.3523,
+      "ex_f1": 0.7961,
+      "config": "experiments/configs/span_a1_soft_iou.yaml",
+      "source": "mega1/r00b_ragtruth_full_a1_v2.json",
+      "vs_a0_delta": 0.00729,
+      "vs_a0_p_two_sided": 0.2737
+    },
+    "psiloqa": {
+      "name": "A1_soft_iou_v2 (mega2 Wave 1, pending Wave 2 A3_v3)",
+      "mean_iou": 0.62561,
+      "config": "experiments/configs/span_a1_soft_iou.yaml",
+      "status": "interim_from_mega2_log"
+    }
   },
-  "rounds": []
+  "rounds": [
+    {
+      "round": "mega1-v2-r1",
+      "kernel": "kingstar123/crossspan-hc-mega1-v2-r1",
+      "jobs_total": 18,
+      "jobs_succeeded": 18,
+      "highlights": [
+        "RAGTruth pilot record: A3_v3_adaptive 48.644% (+1.10 vs A1_v2, +6.85 vs A3_v2)",
+        "PsiloQA pilot record: A4_v3_adaptive 52.296% (per-lang OOF CV 53.90%!); A5_v3_cf AP=64.01%, def05=51.65%",
+        "Negative: msd_wc (LLRD=0.90) regressed 4/4 (-1.76 to -7.10 pts)",
+        "Bug found & fixed in 978f554: LayerMix pre-final_norm collapsed to 0.26%/14.95% (alpha=0.0)",
+        "RAGTruth FULL (13,584): A1_v2 58.004% > A0 57.275% > A5_v3 57.164% (best def05=56.11%, ExF1=80.61%) > A3_v3 56.535% (ep1 overfit)"
+      ]
+    }
+  ]
 }

@@ -141,3 +141,39 @@
   - `def05`: `IoU=47.19%`, `AP=62.41%`, `gap=15.22`, `weak4=34.60%`, `frag=4.27%`, `EN_IoU=63.19%` (`EN_AP=83.87%`).
   - `tuned(0.25)`: `IoU=50.73%`, `AP=62.41%`, **`gap=11.68 (-1.25 vs A0)`**, `weak4=39.22%`, **`frag=3.98% (giảm 2.3× vs A0)`**, **`EN_IoU=67.73% (CAO NHẤT toàn bảng clean!)`**, **`zh=50.02% (CAO NHẤT toàn bảng clean, +3.12 vs A0)`**, `hi=50.32%`, `fr=46.79%`, `ar=47.55%`, `fa=50.89%`.
 - **Takeaway tổng kết `EXP-105`:** Hoàn tất trọn bộ 14 lượt thực nghiệm (`10` clean + `4` v1 lưu trữ) với **`0` OOM, `0` API calls**. `Response Gate` phát huy rõ rệt trên `RAGTruth` (tập cân bằng `44.5%` mẫu lỗi: tăng `Ex-F1`, `Summ`, `B_R` và `Precision` khi bật gate), còn trên `PsiloQA` (`88.8%` mẫu có lỗi) `A3` tối ưu hơn vì ít mẫu sạch cần lọc. Trước khi chạy full `5 epochs × 3 seeds` trên Colab Pro L4, cần thêm cổng hợp nhất động `λ` / đánh giá song song `p_tok` vs `fused_probs` để khắc phục triệt để độ nén xác suất ở `biaffine_bias_init = -5.0`.
+
+---
+
+### `EXP-106`–`EXP-112` & `FULL RAGTruth` — Kaggle `mega1-v2-r1` (`2× Tesla T4`, FP16, `18/18 rc=0`, 28/12/2026)
+- **Kernel:** `kingstar123/crossspan-hc-mega1-v2-r1` (`COMPLETE`, `bs=4, ga=4, epochs=3, seed=42`, `0` OOM, `$0 API`).
+- **Files:** [`results/kaggle_overnight/mega1/summary.json`](results/kaggle_overnight/mega1/summary.json), [`results/kaggle_overnight/mega1/significance_summary.json`](results/kaggle_overnight/mega1/significance_summary.json).
+
+#### (a) Wave 1 — Pilots `v3` Adaptive Residual Fusion (`LLRD=1.0`, `3 epochs`)
+- **`r00_ragtruth_pilot_a3_v3` (`EXP-106`):** **`Span-F1=48.644%` (NEW PILOT RECORD!, `+1.10` vs `A1 v2`, `+2.42` vs `A0`, `+6.85` vs `A3 v2`)**, `def05=47.19%`, `ExF1=76.06%`, `Summ=26.38%`, `Q75=38.73%`, `C_R=36.48%`, `B_R=52.44%`, `alpha=-0.001114`, `CV global=48.42%`, `969.2s`.
+- **`r00_ragtruth_pilot_a4_v3` (`EXP-107`):** `Span-F1=44.838%` (`-3.81` vs `A3 v3`, `p_2s=0.0020`!), `def05=40.44%`, `ExF1=75.19%`, `Summ=23.20%`, `C_R=29.58%`, `B_R=51.23%`, `alpha=-0.000972`, `962.0s`. *(Response Gate làm giảm `RAGTruth` do thiên lệch độ dài `log(T_A)/tau` trong `logsumexp`.)*
+- **`r00_ragtruth_pilot_a5_v3` (`EXP-108`):** `Span-F1=45.691%` (`+0.85` vs `A4 v3`, `p_2s=0.1578`), **`def05=44.25% (+3.81 vs A4)`**, `Summ=26.34%`, `C_R=34.29%`, `B_R=53.59%`, `gate=46.01%`, `alpha=-0.002764`, `975.5s`. *(`L_CF` cải thiện rõ calibration và Recall!)*
+- **`r00_psiloqa_pilot_a3_v3` (`EXP-106`):** `IoU=50.011%`, `AP=61.40%`, `gap=11.39`, `weak4=38.58%`, **`frag=3.68%`**, `def05=49.27%`, `CV per_lang=51.67%` (`+2.55` vs `49.12%` global!), `702.5s`.
+- **`r00_psiloqa_pilot_a4_v3` (`EXP-107`):** **`IoU=52.296%` (NEW PILOT RECORD!, `+0.48` vs `A3 v2`, `+1.45` vs `A0`, `+2.28` vs `A3 v3`, `p_2s=0.0160`!)**, `AP=61.43%`, **`gap=9.14`**, **`weak4=41.15%`**, `frag=9.28%`, `def05=50.79%`, **`CV per_lang=53.90%` (`+1.60` vs global)**, `bridge1=52.62% (frag 4.71%)`, `697.9s`.
+- **`r00_psiloqa_pilot_a5_v3` (`EXP-108`):** `IoU=52.232%`, **`AP=64.01% (+2.58 vs A4 v3!)`**, `gap=11.77`, `weak4=40.26%`, `frag=7.51%`, **`def05=51.65%`**, `CV per_lang=53.25%`, `bridge1=52.47% (frag 4.12%)`, `718.1s`.
+
+#### (b) Wave 2 — Negative Findings & Verified Bug (`msd_wc` + `LayerMix`)
+- **`msd_wc` (`LLRD=0.90 + MSD 5× + IntraWordCons 0.15`) — NEGATIVE 4/4:**
+  - `r01_ragtruth_pilot_a3_v3_msd_wc`: `41.542%` (`-7.10` vs `A3 v3`, `961.8s`).
+  - `r01_ragtruth_pilot_a4_v3_msd_wc`: `39.408%` (`-5.43` vs `A4 v3`, `927.2s`).
+  - `r01_psiloqa_pilot_a3_v3_msd_wc`: `48.248%` (`-1.76` vs `A3 v3`, `705.9s`).
+  - `r01_psiloqa_pilot_a4_v3_msd_wc`: `49.488%` (`-2.81` vs `A4 v3`, `708.9s`).
+  - *Nguyên nhân gốc:* `LLRD=0.90` trên `mmBERT-base` 22 tầng (`0.90^22=0.098`) ép LR các tầng đáy/embeddings xuống `2.7e-6`–`5e-6`, không đủ thích nghi trong `3` epoch.
+- **`LayerMix` pre-`final_norm` bug — COLLAPSE 4/4 (đã sửa triệt để ở commit `978f554`):**
+  - `r01_ragtruth_pilot_a4_v3_layermix`: `0.261%` (`alpha=0.0`, `901.8s`).
+  - `r01_ragtruth_pilot_a4_v4_calib`: `0.329%` (`alpha=0.0`, `889.2s`).
+  - `r01_psiloqa_pilot_a4_v3_layermix`: `14.947%` (`alpha=0.0`, `629.2s`).
+  - `r01_psiloqa_pilot_a4_v4_calib`: `16.606%` (`alpha=0.0`, `631.6s`).
+  - *Xác minh nguyên nhân gốc trên `jhu-clsp/mmBERT-base`:* `out.hidden_states[16..22]` là residual stream **chưa qua `final_norm`** (`abs_max=7,252..7,402, std=90`), khác `last_hidden_state` (`abs_max=40.37, std=1.62`; `diff(lhs, final_norm(hs[-1])) = 0.00e+00`). Khi nạp thẳng vào `CrossVerificationBlock` ở `FP16`, `GradScaler` bỏ qua toàn bộ step (`alpha=0.0`). Bản vá `978f554` áp `backbone.final_norm` cho từng tầng trung gian (`h_ans abs_max=32.90, std=1.82`).
+
+#### (c) Wave 3 — `FULL RAGTruth` (`13,584` train / `1,506` zero-overlap dev, `3 epochs, seed=42`)
+- **`r00b_ragtruth_full_a0` (`A0`, `+769` params):** `ep=2/3`, `Span-F1=57.275%`, `def05=52.35%`, `ExF1=80.12%`, `Summ=33.11%`, `QA=58.77%`, `D2T=61.45%`, `Q75=52.81%`, `C_R=46.66%`, `B_R=59.38%`, `CV global=57.28%`, `7,121.3s`.
+- **`r00b_ragtruth_full_a1_v2` (`A1 v2`, `+769` params) — FULL CHAMPION:** `ep=2/3`, **`Span-F1=58.004%` (`+0.73` vs `A0`, `CI95=[-0.60, +2.00], p_2s=0.2737`)**, `def05=55.36% (+3.01)`, `ExF1=79.61%`, **`Summ=35.23% (+2.12)`**, **`QA=59.84%`**, **`D2T=61.50%`**, `Q75=51.97%`, **`C_R=47.46%`**, `B_R=62.35%`, `CV global=57.78%`, `7,141.6s`.
+- **`r00b_ragtruth_full_best_v3` (`A3 v3 Adaptive`, `+7.72M` params):** `ep=1/3` *(overfit ep2–3)*, `Span-F1=56.535%` (`-0.74` vs `A0`, `-1.47` vs `A1 v2`), `def05=54.83%`, `ExF1=79.82%`, `Summ=30.89%`, `QA=59.95%` (ep1), `D2T=58.57%`, `Q75=49.55%`, `C_R=44.70%`, **`B_R=66.13% (+6.75 vs A0!)`**, `alpha=-0.00068`, `7,382.0s`.
+- **`r00b_ragtruth_full_runnerup_v3` (`A5 v3 CF`, `+7.72M` params + `L_CF`):** `ep=2/3`, `Span-F1=57.164%` (`+0.63` vs `A3 v3`), **`def05=56.11% (+3.76 vs A0, CAO NHẤT!)`**, **`ExF1=80.61% (CAO NHẤT!)`**, `Summ=30.32%`, `QA=59.77%`, `D2T=60.55%`, `Q75=51.75%`, `C_R=45.80%`, `B_R=63.26%`, `alpha=-0.013895`, `7,561.5s`.
+- **Phát hiện khoa học lớn:** (1) **Nghịch đảo Pilot → Full** trên `RAGTruth` (`A3 v3` thắng pilot `48.64%` > `47.54%`, nhưng `A1 v2` thắng full `58.00%` > `56.54%`) do head nặng `+7.72M` overfit sớm trên `Summary` (2.9% token dương); (2) **`L_CF` (`0` params, `0` extra backbone pass)** cải thiện đều đặn `def05`, `ExF1`, `AP`, và `Q75` trên cả 2 dataset; (3) **`per_lang` 5-fold OOF CV** nâng `PsiloQA` **`+1.0` đến `+2.55` đpt** (`A4 v3`: `52.30% → 53.90%`) và `bridge_gap=1` giảm nửa fragmentation (`9.28% → 4.71%`).
+
