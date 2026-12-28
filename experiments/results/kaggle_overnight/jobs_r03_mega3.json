@@ -1,0 +1,160 @@
+[
+  {
+    "wave": 1,
+    "tag": "r03_ragtruth_pilot_a1_v4_lmix",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a1_v4_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_psiloqa_pilot_a1_v4_lmix",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a1_v4_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_ragtruth_pilot_a1_v4_lme_lmix",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a1_v4_lme_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_psiloqa_pilot_a1_v4_lme_lmix",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a1_v4_lme_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_ragtruth_pilot_a1_v4_biaf_l48",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a1_v4_biaffine_l48.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_psiloqa_pilot_a1_v4_biaf_l48",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a1_v4_biaffine_l48.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_ragtruth_pilot_v4_lite_cf",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_crossspan_v4_lite_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_psiloqa_pilot_v4_lite_cf",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_crossspan_v4_lite_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_ragtruth_pilot_a3_v4_cf",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a3_v4_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_psiloqa_pilot_a3_v4_cf",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a3_v4_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_ragtruth_pilot_a5_v4_lme_l48_lmix",
+    "dataset": "ragtruth",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a5_v4_lme_l48_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 1,
+    "tag": "r03_psiloqa_pilot_a5_v4_lme_l48_lmix",
+    "dataset": "psiloqa",
+    "mode": "pilot",
+    "config": "experiments/configs/span_a5_v4_lme_l48_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 2,
+    "tag": "r03_psiloqa_full_best_v4",
+    "dataset": "psiloqa",
+    "mode": "full",
+    "auto_select_from": [
+      "r03_psiloqa_pilot_a1_v4_lmix",
+      "r03_psiloqa_pilot_a1_v4_lme_lmix",
+      "r03_psiloqa_pilot_a1_v4_biaf_l48",
+      "r03_psiloqa_pilot_v4_lite_cf",
+      "r03_psiloqa_pilot_a3_v4_cf",
+      "r03_psiloqa_pilot_a5_v4_lme_l48_lmix"
+    ],
+    "select_rank": 0,
+    "fallback_config": "experiments/configs/span_crossspan_v4_lite_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 2,
+    "tag": "r03_ragtruth_full_best_light",
+    "dataset": "ragtruth",
+    "mode": "full",
+    "auto_select_from": [
+      "r03_ragtruth_pilot_a1_v4_lmix",
+      "r03_ragtruth_pilot_a1_v4_lme_lmix",
+      "r03_ragtruth_pilot_a1_v4_biaf_l48",
+      "r03_ragtruth_pilot_v4_lite_cf"
+    ],
+    "select_rank": 0,
+    "fallback_config": "experiments/configs/span_a1_v4_lme_lmix.yaml",
+    "epochs": 3,
+    "seed": 42
+  },
+  {
+    "wave": 2,
+    "tag": "r03_ragtruth_full_runnerup_light",
+    "dataset": "ragtruth",
+    "mode": "full",
+    "auto_select_from": [
+      "r03_ragtruth_pilot_a1_v4_lmix",
+      "r03_ragtruth_pilot_a1_v4_lme_lmix",
+      "r03_ragtruth_pilot_a1_v4_biaf_l48",
+      "r03_ragtruth_pilot_v4_lite_cf"
+    ],
+    "select_rank": 1,
+    "fallback_config": "experiments/configs/span_crossspan_v4_lite_cf.yaml",
+    "epochs": 3,
+    "seed": 42
+  }
+]

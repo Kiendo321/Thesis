@@ -113,7 +113,7 @@ def main() -> None:
     rdir = Path(args.round_dir)
     rows = []
     for jp in sorted(rdir.glob("*.json")):
-        if jp.name in ("run_manifest.json", "summary.json", "champion_tracker.json") or jp.name.startswith("jobs_"):
+        if jp.name in ("run_manifest.json", "summary.json", "champion_tracker.json", "active_kernel.json", "significance_summary.json") or jp.name.startswith("jobs_"):
             continue
         rows.append(summarize_one(jp, run_cv=args.cv))
 

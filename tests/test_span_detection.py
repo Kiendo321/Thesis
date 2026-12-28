@@ -601,3 +601,31 @@ def test_lme_response_gate_length_invariance():
     loss_resp_only.backward()
     assert model.token_head.weight.grad is None or model.token_head.weight.grad.abs().sum().item() == 0.0
     assert model.resp_proj.weight.grad is not None and model.resp_proj.weight.grad.abs().sum().item() > 0.0
+
+
+def test_bottleneck_cross_verify_and_cf_loss():
+    dummy_cfg = ModernBertConfig(
+        vocab_size=256, pad_token_id=0, cls_token_id=1, sep_token_id=2,
+        hidden_size=64, intermediate_size=128, num_hidden_layers=2,
+        num_attention_heads=4, max_position_embeddings=64,
+    )
+    cfg_full = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, cv_dim=None, use_cf_loss=True)
+    cfg_lite = CrossSpanConfig(cv_num_heads=4, use_cross_verify=True, cv_dim=16, use_cf_loss=True, use_layer_mix=True)
+    m_full = CrossSpanMMBERT(cfg_full, dummy_backbone_config=dummy_cfg)
+    m_lite = CrossSpanMMBERT(cfg_lite, dummy_backbone_config=dummy_cfg)
+    assert m_lite.count_parameters()["added"] < m_full.count_parameters()["added"]
+
+    bsz, seq_len, t_a = 2, 24, 8
+    out = m_lite(
+        input_ids=torch.randint(0, 256, (bsz, seq_len)),
+        attention_mask=torch.ones(bsz, seq_len, dtype=torch.long),
+        role_ids=torch.cat([torch.zeros(bsz, 10, dtype=torch.long), torch.ones(bsz, 4, dtype=torch.long), torch.full((bsz, 10), 2, dtype=torch.long)], dim=1),
+        ans_gather_idx=torch.arange(14, 14 + t_a).unsqueeze(0).expand(bsz, t_a),
+        ans_gather_mask=torch.ones(bsz, t_a, dtype=torch.bool),
+        token_labels=torch.zeros(bsz, t_a),
+    )
+    assert "cf" in out["loss_parts"]
+    assert torch.isfinite(out["loss"])
+    out["loss"].backward()
+    assert all((p.grad is None) or torch.isfinite(p.grad).all() for p in m_lite.parameters())
+

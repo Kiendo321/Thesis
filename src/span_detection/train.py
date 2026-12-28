@@ -326,6 +326,7 @@ def main() -> None:
         use_soft_iou=bool(raw_cfg.get("use_soft_iou", False)),
         soft_iou_weight=float(raw_cfg.get("soft_iou_weight", 0.5)),
         use_cross_verify=bool(raw_cfg.get("use_cross_verify", False)),
+        cv_dim=(int(raw_cfg["cv_dim"]) if raw_cfg.get("cv_dim") is not None else None),
         cv_num_heads=int(raw_cfg.get("cv_num_heads", 8)),
         cv_dropout=float(raw_cfg.get("cv_dropout", 0.1)),
         cv_layerscale_init=float(raw_cfg.get("cv_layerscale_init", 0.01)),

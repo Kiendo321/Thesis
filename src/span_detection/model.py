@@ -40,6 +40,7 @@ class CrossSpanConfig:
     use_soft_iou: bool = False
     soft_iou_weight: float = 0.5
     use_cross_verify: bool = False
+    cv_dim: int | None = None
     cv_num_heads: int = 8
     cv_dropout: float = 0.1
     cv_layerscale_init: float = 0.01
@@ -80,24 +81,42 @@ class CrossVerificationBlock(nn.Module):
 
     Breaks the 128-token local sliding window blind spot present in 15/22 layers of mmBERT-base
     and separates Conflict (high a_max, large |h - e|) from Baseless (low a_max, high H_ctx).
+    Supports optional low-rank bottleneck `cv_dim < hidden_size` to reduce overfitting.
     """
 
-    def __init__(self, hidden_size: int, num_heads: int = 8, dropout: float = 0.1, layerscale_init: float = 0.01) -> None:
+    def __init__(
+        self,
+        hidden_size: int,
+        num_heads: int = 8,
+        dropout: float = 0.1,
+        layerscale_init: float = 0.01,
+        cv_dim: int | None = None,
+    ) -> None:
         super().__init__()
         self.hidden_size = hidden_size
+        proj_dim = int(cv_dim) if (cv_dim is not None and int(cv_dim) > 0) else hidden_size
+        assert proj_dim % num_heads == 0, "proj_dim must be divisible by num_heads"
+        self.proj_dim = proj_dim
         self.num_heads = num_heads
-        self.head_dim = hidden_size // num_heads
-        assert hidden_size % num_heads == 0, "hidden_size must be divisible by num_heads"
+        self.head_dim = proj_dim // num_heads
 
-        self.q_proj = nn.Linear(hidden_size, hidden_size)
-        self.k_proj = nn.Linear(hidden_size, hidden_size)
-        self.v_proj = nn.Linear(hidden_size, hidden_size)
-        self.o_proj = nn.Linear(hidden_size, hidden_size)
+        self.q_proj = nn.Linear(hidden_size, proj_dim)
+        self.k_proj = nn.Linear(hidden_size, proj_dim)
+        self.v_proj = nn.Linear(hidden_size, proj_dim)
+        self.o_proj = nn.Linear(proj_dim, proj_dim)
         self.attn_drop = nn.Dropout(dropout)
 
-        # Asymmetric NLI-style fact-comparison vector: [h; e; |h-e|; h*e; a_max; H_ctx]
-        self.comp_fc = nn.Linear(4 * hidden_size + 2, hidden_size)
-        self.comp_ln = nn.LayerNorm(hidden_size)
+        if proj_dim < hidden_size:
+            self.h_down = nn.Linear(hidden_size, proj_dim)
+            self.comp_fc = nn.Linear(4 * proj_dim + 2, proj_dim)
+            self.comp_ln = nn.LayerNorm(proj_dim)
+            self.up_proj = nn.Linear(proj_dim, hidden_size)
+        else:
+            self.h_down = None
+            self.comp_fc = nn.Linear(4 * hidden_size + 2, hidden_size)
+            self.comp_ln = nn.LayerNorm(hidden_size)
+            self.up_proj = None
+
         self.comp_drop = nn.Dropout(dropout)
         self.layer_scale = nn.Parameter(torch.full((hidden_size,), float(layerscale_init)))
 
@@ -108,7 +127,7 @@ class CrossVerificationBlock(nn.Module):
         ctx_mask: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         """Return (h_ans_verified, a_max, h_ctx_entropy)."""
-        bsz, t_a, d = h_ans.shape
+        bsz, t_a, _ = h_ans.shape
         t_c = h_ctx.shape[1]
 
         q = self.q_proj(h_ans).view(bsz, t_a, self.num_heads, self.head_dim).transpose(1, 2)
@@ -126,7 +145,7 @@ class CrossVerificationBlock(nn.Module):
 
         attn = torch.softmax(scores, dim=-1)  # (B, H, T_A, T_C) in fp32 for stable entropy
         attn_drop = self.attn_drop(attn).to(v.dtype)
-        e_ans = torch.matmul(attn_drop, v).transpose(1, 2).contiguous().view(bsz, t_a, d)
+        e_ans = torch.matmul(attn_drop, v).transpose(1, 2).contiguous().view(bsz, t_a, self.proj_dim)
         e_ans = self.o_proj(e_ans)
 
         # Differentiable grounding signals from head-averaged attention
@@ -136,18 +155,21 @@ class CrossVerificationBlock(nn.Module):
         ent = -(attn_mean * torch.log(attn_mean.clamp(min=1e-8))).sum(dim=-1, keepdim=True)
         h_ent = ent / torch.log(valid_lens[:, None, :])  # normalized to [0, 1]
 
+        h_cmp = self.h_down(h_ans) if self.h_down is not None else h_ans
         comp_in = torch.cat(
             [
-                h_ans,
+                h_cmp,
                 e_ans,
-                (h_ans - e_ans).abs(),
-                h_ans * e_ans,
+                (h_cmp - e_ans).abs(),
+                h_cmp * e_ans,
                 a_max.to(h_ans.dtype),
                 h_ent.to(h_ans.dtype),
             ],
             dim=-1,
         )
         delta = self.comp_drop(F.gelu(self.comp_ln(self.comp_fc(comp_in))))
+        if self.up_proj is not None:
+            delta = self.up_proj(delta)
         h_out = h_ans + self.layer_scale.to(h_ans.dtype) * delta
         return h_out, a_max.squeeze(-1), h_ent.squeeze(-1)
 
@@ -323,6 +345,7 @@ class CrossSpanMMBERT(nn.Module):
                 num_heads=cfg.cv_num_heads,
                 dropout=cfg.cv_dropout,
                 layerscale_init=cfg.cv_layerscale_init,
+                cv_dim=cfg.cv_dim,
             )
             if cfg.use_cross_verify
             else None
