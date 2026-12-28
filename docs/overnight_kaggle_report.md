@@ -3,7 +3,7 @@
 > **Nhánh Git:** `exp/kaggle-overnight` (tách từ `main` `01766c2`)  
 > **Chi phí API:** `$0` (100% open-weight `jhu-clsp/mmBERT-base`, 1 backbone forward pass, tham số thêm ≤ 5%)  
 > **Bảo vệ dữ liệu:** Khóa cứng tập test chính thức (`PsiloQA test: 2,897`, `RAGTruth test: 2,700`). Không chỉnh sửa [`docs/proposal_draft.md`](proposal_draft.md).  
-> **Trạng thái:** Đã hoàn tất **`mega1-v2-r1` (`18/18 rc=0`)**; **`mega2-ps-r1`** (`Full PsiloQA`) đã xong Wave 1 (`A0=62.164%`, `A1 v2=62.561%`) và đang chạy Wave 2 (`A3 v3`, ETA ~`05:05Z`). Đã vá lỗi `LayerMix` pre-`final_norm` + thêm `adaptive_logit` / `LME` / `detach` ở commit `978f554`.
+> **Trạng thái:** **HOÀN TẤT / DỪNG SẠCH THEO LỆNH SINH VIÊN (28/12/2026 `04:12Z`).** Đã tắt toàn bộ task nền & xóa cả 2 phiên Kaggle (`mega2-ps-r1`, `mega3-v4-r1-r1`). **Quota cuối:** `11.92h / 30.00h` đã dùng (**còn `18.08h`**). Đã chốt đủ `mega1` (`18/18`), `mega2` Wave 1 Full `PsiloQA` (`A0=62.164%`, `A1 v2=62.561%` từ live log), bản vá `v4`/`v4-lite` (`978f554`, `1501138`), 3 cặp hình `PNG/PDF`, và notebook Colab Pro L4 đồng bộ.
 
 ---
 
@@ -113,4 +113,37 @@
 **Subword-per-word fertility (bằng chứng định lượng cho `WordAwareResidualAdapter` & `IntraWordConsistencyLoss`):**
 - Tiếng Anh (`RAGTruth`): `1.25–1.28` subwords/từ (`16.8–19.0%` từ bị tách); `PsiloQA EN`: `1.475` (`23.4%`).
 - Ngôn ngữ chắp dính / phi-Latin trên `PsiloQA`: **`fi = 2.964` (`76.7%` từ bị tách)**, **`eu = 2.365` (`68.4%`)**, **`hi = 2.306` (`58.6%`)**, **`ar = 2.208` (`57.1%`)**, **`sv = 2.145` (`54.6%`)**, **`cs = 2.114` (`57.8%`)**.
-- Đã thêm cấu hình hiệu chuẩn **`experiments/configs/span_a4_v4_calibrated.yaml` (`EXP-112`)** (`biaffine_max_width=48`, `biaffine_bias_init=-7.5`, `LayerMix`, `MSD 5×`, `IntraWordConsistency`, `LLRD 0.90`) sẵn sàng cho `mega2` / Colab Pro.
+- Đã thêm cấu hình hiệu chuẩn **`experiments/configs/span_a4_v4_calibrated.yaml` (`EXP-112`)** *(lưu ý: bản gốc có `LLRD=0.90` & `LayerMix` chưa `final_norm` nên đã được thay thế bằng loạt config `LLRD=1.0` sạch `EXP-113..122`)*.
+
+---
+
+## 7. Tổng kết Chốt Phiên, Hình vẽ & Bước tiếp theo (28/12/2026 `04:12Z`)
+
+### 7.1 Trạng thái dừng sạch & Tài nguyên
+- **Tiến trình cục bộ:** Đã hủy toàn bộ task giám sát (`0` background task đang chạy).
+- **Phiên Kaggle:**
+  - `kingstar123/crossspan-hc-mega1-v2-r1`: **`COMPLETE` (`18/18 rc=0`)**, đã pull & commit toàn bộ JSON + thống kê + CV (`8dd61b4`).
+  - `kingstar123/crossspan-hc-mega2-ps-r1`: **Đã xóa sạch theo lệnh dừng** (Wave 1 `Full PsiloQA` đã hoàn tất & ghi nhận nguyên văn từ live log: `A0=62.164%`, `A1 v2=62.561%`; Wave 2 chưa hoàn tất, partial pull rỗng).
+  - `kingstar123/crossspan-hc-mega3-v4-r1-r1`: **Đã xóa khi còn `QUEUED`** (`0h` GPU tiêu thụ).
+- **Quota Kaggle cuối cùng:** **`11.92h / 30.00h` đã dùng (`18.08h` còn lại**, reset `2027-01-02T00:00:00Z`).
+- **Chi phí API:** **`$0`**. Tập test chính thức (`PsiloQA test: 2,897`, `RAGTruth test: 2,700`) và [`docs/proposal_draft.md`](proposal_draft.md) **nguyên vẹn 100%**.
+
+### 7.2 Kết luận Khoa học Cốt lõi (First-Principles)
+1. **`Batch-Micro Soft-IoU` (`A1 v2`, `+0` tham số thêm) thắng nhất quán ở quy mô FULL trên CẢ 2 dataset:** `RAGTruth Full` **`58.004%`** (`+0.73` vs `A0`, `Summ +2.12`, `def05 +3.01`; *chưa đạt `p<0.05` với 1 seed: `p_2s=0.2737`*), `PsiloQA Full` **`62.561%`** (`+0.40` vs `A0`, từ live log).
+2. **Nghịch đảo Pilot → Full trên `RAGTruth`:** `A3 v3` (`+7.72M`) thắng pilot (`48.64%` > `47.54%`) nhưng overfit sớm (`ep=1/3`) trên Full (`56.54%` < `58.00%` `A1 v2`, `Summ 30.89%` vs `35.23%`). Từ phát hiện này, đã thiết kế **`CrossSpan v4-lite`** (`cv_dim=192`, **`+1.26M = +0.411%`** tham số, nhẹ hơn `6.1×`!).
+3. **`L_CF` (`CounterfactualContextSwapLoss`, `0` params thêm, `0` extra backbone pass)** cải thiện đều đặn calibration & chỉ số phụ (`PsiloQA pilot`: `AP +2.58`, `def05 +0.86`, `frag 9.28%→7.51%`; `RAGTruth Full`: kỷ lục `def05 = 56.11%` & `Ex-F1 = 80.61%`).
+4. **Hậu xử lý không tốn GPU (5-fold OOF CV):** hiệu chuẩn ngưỡng **per-language** tăng **`+1.01` đến `+2.55` Macro Char-IoU** trên `PsiloQA` (`A4 v3`: `52.30% → 53.90%`), và `bridge_gap=1` giảm **một nửa** tỷ lệ đứt gãy span ngắn (`9.28% → 4.71%`).
+5. **Kết quả âm tính & Bug đã sửa triệt để:** (a) `LLRD=0.90` trên `mmBERT-base` 22 tầng làm tụt 4/4 run (`-1.76` đến `-7.10` đpt); (b) `LayerMix` đọc `out.hidden_states` pre-`final_norm` (`abs_max≈7,400`) gây tràn `FP16` (`alpha=0.0`, `0.26%`/`14.95%`) — đã sửa tại `978f554` bằng `backbone.final_norm(hs[i])` (`h_ans abs_max=32.90`).
+
+### 7.3 Hình vẽ & Notebook đã đồng bộ
+- **Hình vẽ khóa luận (`PNG 300dpi` + `PDF`, sinh từ [`plot_summary.json`](../experiments/results/kaggle_overnight/plot_summary.json)):**
+  - [`report/figures/fig_kaggle_hill_climbing_progression.{png,pdf}`](../report/figures/fig_kaggle_hill_climbing_progression.png)
+  - [`report/figures/fig_kaggle_error_slices.{png,pdf}`](../report/figures/fig_kaggle_error_slices.png)
+  - [`report/figures/fig_kaggle_psiloqa_per_lang.{png,pdf}`](../report/figures/fig_kaggle_psiloqa_per_lang.png)
+- **Notebook Colab Pro L4/A100 đã đồng bộ & `nbformat.validate` pass:** [`notebooks/CrossSpan_mmBERT_Colab_Full.ipynb`](../notebooks/CrossSpan_mmBERT_Colab_Full.ipynb) (loại bỏ `LLRD=0.90`, đưa `A1 v2` + `EXP-119..122` + `A3 v3` + `A5 v3 CF` + multi-seed `43, 44`).
+
+### 7.4 Đề xuất bước tiếp theo cho sinh viên (Colab Pro L4 — nhanh hơn T4 ~4×)
+1. Mở [`notebooks/CrossSpan_mmBERT_Colab_Full.ipynb`](../notebooks/CrossSpan_mmBERT_Colab_Full.ipynb) trên **Colab Pro L4** (`~20–30 phút/run RAGTruth`, `~45–60 phút/run PsiloQA`, tận dụng `BF16` native `sm_89`).
+2. Ưu tiên chạy `A1 v4 LayerMix` (`EXP-119`), `A1 v4 LME+LayerMix` (`EXP-120`), `A1 v4 Biaffine-L48` (`EXP-121`), và **`CrossSpan v4-lite + L_CF` (`EXP-122`, `+0.411%`)** trên Full `RAGTruth` & Full `PsiloQA`.
+3. Chạy multi-seed (`43, 44`) cho `A0` vs `A1 v2` (và champion thắng ở bước 2) để đạt kết luận kiểm định thống kê `paired bootstrap` vững chắc trước khi mở khóa đánh giá **1 lần duy nhất** trên tập `test` chính thức.
+

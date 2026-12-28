@@ -177,3 +177,14 @@
 - **`r00b_ragtruth_full_runnerup_v3` (`A5 v3 CF`, `+7.72M` params + `L_CF`):** `ep=2/3`, `Span-F1=57.164%` (`+0.63` vs `A3 v3`), **`def05=56.11% (+3.76 vs A0, CAO NHẤT!)`**, **`ExF1=80.61% (CAO NHẤT!)`**, `Summ=30.32%`, `QA=59.77%`, `D2T=60.55%`, `Q75=51.75%`, `C_R=45.80%`, `B_R=63.26%`, `alpha=-0.013895`, `7,561.5s`.
 - **Phát hiện khoa học lớn:** (1) **Nghịch đảo Pilot → Full** trên `RAGTruth` (`A3 v3` thắng pilot `48.64%` > `47.54%`, nhưng `A1 v2` thắng full `58.00%` > `56.54%`) do head nặng `+7.72M` overfit sớm trên `Summary` (2.9% token dương); (2) **`L_CF` (`0` params, `0` extra backbone pass)** cải thiện đều đặn `def05`, `ExF1`, `AP`, và `Q75` trên cả 2 dataset; (3) **`per_lang` 5-fold OOF CV** nâng `PsiloQA` **`+1.0` đến `+2.55` đpt** (`A4 v3`: `52.30% → 53.90%`) và `bridge_gap=1` giảm nửa fragmentation (`9.28% → 4.71%`).
 
+---
+
+### `mega2-ps-r1` (`FULL PsiloQA` Wave 1) & `v4 / v4-lite` — Dừng sạch theo lệnh sinh viên (28/12/2026 `04:12Z`)
+- **`mega2-ps-r1` (`2× Tesla T4`, `63,792` train / `3,355` val, `3 epochs, seed=42` — số liệu trích nguyên văn từ live log Kaggle trước khi dừng):**
+  - `r02_psiloqa_full_a0` (`A0`, BCE, `+769` params): **`62.164%` Macro Character-IoU** (`rc=0`, `12,335.3s ≈ 3h26m`).
+  - `r02_psiloqa_full_a1_v2` (`A1 v2`, Batch-Micro Soft-IoU `0.25`, `+769` params): **`62.561%` Macro Character-IoU** (`rc=0`, `12,135.1s ≈ 3h22m`, **`+0.40` đpt vs `A0`, `+0` tham số thêm!**).
+  - Wave 2 (`r02_psiloqa_full_a3_v3`, `r02_psiloqa_full_a4_v4_calib`) đã bị dừng khi đang chạy (`kernel deleted`, partial pull trống — bình thường với kernel Kaggle chưa hoàn tất).
+- **`mega3-v4-r1-r1` (`jobs_r03_mega3.json`, `EXP-113/117/119..122`):** Đã hủy khi còn `QUEUED` (`0h` GPU tiêu thụ). Mã nguồn `v4` (`978f554`: fix `final_norm` `LayerMix`, `adaptive_logit`, `LME` / `detach` gate) và `v4-lite` (`1501138`: bottleneck `cv_dim=192`, `+0.411%` params) đã qua `pytest` (`19 passed`) và kiểm tra thật trên `mmBERT-base`, sẵn sàng chạy trên Colab Pro L4 / RTX 5060.
+- **Quota Kaggle cuối cùng:** **`11.92h / 30.00h` đã dùng (`18.08h` còn lại**, reset `2027-01-02T00:00:00Z`).
+
+
